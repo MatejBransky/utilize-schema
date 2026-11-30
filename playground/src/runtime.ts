@@ -102,21 +102,26 @@ Object.defineProperty(globalThis, PACKAGES_GLOBAL, {
 });
 
 export async function loadModule(javascript: string): Promise<GeneratedModule> {
-	await initLexer;
+	await initLexer();
 
 	const [imports] = parseImports(javascript);
 	let source = '';
 	let position = 0;
 
 	for (const entry of imports) {
-		if (entry.d !== -1 || entry.n === undefined) {
+		if (entry.type === 'dynamic') {
 			throw new Error(
 				'The generated module uses a dynamic import, which the playground does not run.'
 			);
 		}
 
-		source += javascript.slice(position, entry.s) + (await packageUrl(entry.n));
-		position = entry.e;
+		// `import.meta` has no module specifier to resolve, so it stays untouched.
+		if (entry.type === 'import-meta') {
+			continue;
+		}
+
+		source += javascript.slice(position, entry.start) + (await packageUrl(entry.specifier));
+		position = entry.end;
 	}
 
 	source += javascript.slice(position);
