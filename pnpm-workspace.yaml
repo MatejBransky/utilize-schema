@@ -7,23 +7,23 @@ saveExact: true
 
 # Shared dependency versions. Upgrade here once; packages reference "catalog:".
 catalog:
-  '@apidevtools/json-schema-ref-parser': 16.0.8
+  '@apidevtools/json-schema-ref-parser': 16.1.1
   '@cloudflare/oxlint-config': 0.2.0
   '@total-typescript/tsconfig': 1.0.4
-  '@types/node': 24.19.2
-  '@vitest/coverage-v8': 5.1.1
-  '@vitest/ui': 5.1.1
+  '@types/node': 24.19.4
+  '@vitest/coverage-v8': 5.1.2
+  '@vitest/ui': 5.1.2
   ajv: 8.20.0
   ajv-draft-04: 1.0.0
-  effect: 4.1.5
-  fallow: 3.45.0
-  fallow-type-aware: 3.45.0
-  oxfmt: 0.79.0
-  oxlint: 1.94.0
+  effect: 4.1.7
+  fallow: 3.49.0
+  fallow-type-aware: 3.49.0
+  oxfmt: 0.80.0
+  oxlint: 1.95.0
   tsdown: 0.23.7
   tsrs: 7.1.0-beta.tsrs5
   typescript: 7.0.2
-  vitest: 5.1.1
+  vitest: 5.1.2
   zod: 4.6.7
 
 # Supply-chain guardrails for registry dependencies.
