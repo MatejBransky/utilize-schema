@@ -1,4 +1,5 @@
 import { resolvePointer } from './identifiers';
+import { collectRequiredNames } from './legacyRequired';
 import { isJSONSchema } from './model';
 import type { JSONSchema } from './model';
 import { isPlainObject } from './utils';
@@ -34,7 +35,7 @@ export class Draft03RequiredHoister {
 
 	/** Replaces the property flags of `node` with a `required` array on `node`. */
 	hoist(node: Record<string, unknown>): void {
-		const required = this.requiredNames(node);
+		const required = collectRequiredNames(node, (property) => this.isMarkedRequired(property));
 
 		// A flag on `node` itself matters only to a `$ref` that points here, which
 		// `removedFlags` still answers once the keyword is gone.
@@ -44,25 +45,6 @@ export class Draft03RequiredHoister {
 		if (required.length > 0) {
 			node.required = required;
 		}
-	}
-
-	/** The names draft-03 marks required, from the array form and the property flags. */
-	private requiredNames(node: Record<string, unknown>): string[] {
-		const required = new Set<string>(
-			Array.isArray(node.required)
-				? node.required.filter((name): name is string => typeof name === 'string')
-				: []
-		);
-
-		if (isPlainObject(node.properties)) {
-			for (const [name, property] of Object.entries(node.properties)) {
-				if (this.isMarkedRequired(property)) {
-					required.add(name);
-				}
-			}
-		}
-
-		return [...required];
 	}
 
 	/**

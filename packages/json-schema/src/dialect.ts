@@ -3,7 +3,14 @@ import { isParsedJSONSchemaObject, Meta } from './model';
 import type { ParsedJSONSchemaObject, Path } from './model';
 import { isPlainObject } from './utils';
 
-export type DialectId = 'draft-03' | 'draft-04' | 'draft-06' | 'draft-07' | '2019-09' | '2020-12';
+export type DialectId =
+	| 'draft-02'
+	| 'draft-03'
+	| 'draft-04'
+	| 'draft-06'
+	| 'draft-07'
+	| '2019-09'
+	| '2020-12';
 
 /** Where the dialect of a schema node comes from. */
 export type DialectSource = 'declared' | 'inherited' | 'fallback' | 'forced';
@@ -136,6 +143,25 @@ const BASE_KEYWORDS = [
 	'oneOf',
 	'not',
 ] as const;
+
+/**
+ * Draft-02 keywords. The normalizer rewrites `optional`, `requires`,
+ * `minimumCanEqual`, `maximumCanEqual` and `divisibleBy` into the keywords the
+ * generators read, so the modern names have to stay applicable too.
+ */
+const DRAFT_02_KEYWORDS = new Set<string>([
+	...BASE_KEYWORDS,
+	'id',
+	'definitions',
+	'dependencies',
+	'optional',
+	'requires',
+	'minimumCanEqual',
+	'maximumCanEqual',
+	'disallow',
+	'extends',
+	'divisibleBy',
+]);
 
 const DRAFT_03_KEYWORDS = new Set<string>([
 	// The normalizer rewrites the draft-03 spellings (`divisibleBy`, `extends`,
@@ -272,6 +298,21 @@ const keywordsThatNeed: {
 
 /** Internal: the public API exposes dialects through `resolveDialect` and `dialectOf`. */
 export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
+	'draft-02': {
+		id: 'draft-02',
+		uris: [
+			'http://json-schema.org/draft-02/schema#',
+			'http://json-schema.org/draft-02/hyper-schema#',
+		],
+		definitions: 'definitions',
+		tuple: 'items',
+		exclusiveBounds: 'numeric',
+		refSiblings: 'ignore',
+		dependencies: 'dependencies',
+		containsCount: false,
+		unevaluated: false,
+		keywords: DRAFT_02_KEYWORDS,
+	},
 	'draft-03': {
 		id: 'draft-03',
 		uris: ['http://json-schema.org/draft-03/schema#', 'https://json-schema.org/draft-03/schema'],
@@ -353,6 +394,7 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 });
 
 const PATTERNS: readonly (readonly [RegExp, DialectId])[] = [
+	[/draft-02/, 'draft-02'],
 	[/draft-03/, 'draft-03'],
 	[/draft-04/, 'draft-04'],
 	[/draft-06/, 'draft-06'],

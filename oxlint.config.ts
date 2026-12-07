@@ -122,6 +122,7 @@ export default defineConfig({
 				'packages/json-schema/src/draft03Required.ts',
 				'packages/json-schema/src/externalSchemas.ts',
 				'packages/json-schema/src/identifiers.ts',
+				'packages/json-schema/src/legacyRequired.ts',
 				'packages/json-schema/src/narrow.ts',
 				'packages/json-schema/src/normalize.ts',
 				'packages/json-schema/src/parser.ts',

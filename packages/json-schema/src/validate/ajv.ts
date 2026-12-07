@@ -19,9 +19,14 @@ const ajvOptions = {
 	validateFormats: false,
 } as const;
 
+/** Dialects that define a schema as an object only. */
+const LEGACY_DIALECTS: ReadonlySet<DialectId> = new Set(['draft-02', 'draft-03', 'draft-04']);
+
 /** Meta-schema each dialect is checked against. The dialect is resolved by the parser. */
 const metaSchemas: Record<DialectId, string> = {
-	// Ajv 8 has no draft-03 meta-schema; `createAjv` rejects the dialect first.
+	// Ajv 8 has no meta-schema for the pre-draft-04 dialects; `createAjv`
+	// rejects them first.
+	'draft-02': 'http://json-schema.org/draft-02/schema#',
 	'draft-03': 'http://json-schema.org/draft-03/schema#',
 	'draft-04': 'http://json-schema.org/draft-04/schema#',
 	'draft-06': 'http://json-schema.org/draft-06/schema#',
@@ -33,8 +38,9 @@ const metaSchemas: Record<DialectId, string> = {
 const missingDraft04Message =
 	'Validating a draft-04 document needs the optional "ajv-draft-04" package, because Ajv 8 dropped draft-04. Install it, or pass another validator.';
 
-const unsupportedDraft03Message =
-	'Validating a draft-03 document is not supported by the built-in Ajv validator, because Ajv 8 has no draft-03 support. Pass another validator with "validateSchema" or --validator.';
+function unsupportedLegacyDraftMessage(dialect: DialectId): string {
+	return `Validating a ${dialect} document is not supported by the built-in Ajv validator, because Ajv 8 has no ${dialect} support. Pass another validator with "validateSchema" or --validator.`;
+}
 
 // One instance per draft, because the meta-schemas and keyword sets differ.
 // Ajv caches compiled schemas, so reusing them keeps validation cheap. The
@@ -60,7 +66,7 @@ async function validate(
 	// draft-04 define a schema as an object only, so a boolean root has no
 	// meta-schema to pass.
 	if (typeof schema === 'boolean') {
-		return context.dialect === 'draft-03' || context.dialect === 'draft-04'
+		return LEGACY_DIALECTS.has(context.dialect)
 			? [{ pointer: '', message: 'must be object', keyword: 'type' }]
 			: [];
 	}
@@ -158,8 +164,9 @@ async function ajvFor(dialect: DialectId): Promise<Ajv> {
 
 async function createAjv(dialect: DialectId): Promise<Ajv> {
 	switch (dialect) {
+		case 'draft-02':
 		case 'draft-03':
-			throw new Error(unsupportedDraft03Message);
+			throw new Error(unsupportedLegacyDraftMessage(dialect));
 		case 'draft-04':
 			return createDraft04();
 		case 'draft-06':

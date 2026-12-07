@@ -214,3 +214,39 @@ describe('keywords outside the dialect', () => {
 		expect(decode(Root, ['a', 1])).toBeUndefined();
 	});
 });
+
+describe('draft-02', () => {
+	const draft02 = 'http://json-schema.org/draft-02/schema#';
+
+	test('draft-02 requires adds a property dependency', async () => {
+		const town: TestSchema & { requires: string; optional: boolean } = {
+			type: 'string',
+			requires: 'state',
+			optional: true,
+		};
+		const state: TestSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToSchema({
+			$schema: draft02,
+			type: 'object',
+			properties: { town, state },
+		} satisfies TestSchema);
+
+		expect(decode(Root, {})).toEqual({});
+		expect(decode(Root, { town: 'x', state: 'y' })).toEqual({ town: 'x', state: 'y' });
+		expect(decode(Root, { town: 'x' })).toBeUndefined();
+	});
+
+	test('draft-02 minimumCanEqual and divisibleBy', async () => {
+		const bounds: TestSchema & { minimumCanEqual: boolean; divisibleBy: number } = {
+			type: 'number',
+			minimum: 5,
+			minimumCanEqual: false,
+			divisibleBy: 0.5,
+		};
+		const Root = await compileToSchema({ $schema: draft02, ...bounds } satisfies TestSchema);
+
+		expect(decode(Root, 5)).toBeUndefined();
+		expect(decode(Root, 5.5)).toEqual(5.5);
+		expect(decode(Root, 5.25)).toBeUndefined();
+	});
+});

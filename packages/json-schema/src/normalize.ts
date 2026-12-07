@@ -10,6 +10,7 @@ import type {
 } from './dialect';
 import { Draft03RequiredHoister } from './draft03Required';
 import { SCHEMA_ARRAY_KEYWORDS, SCHEMA_MAP_KEYWORDS, SINGLE_SCHEMA_KEYWORDS } from './keywords';
+import { collectRequiredNames } from './legacyRequired';
 import type { Path } from './model';
 import { isPlainObject } from './utils';
 
@@ -98,7 +99,11 @@ class SchemaNormalizer {
 	}
 
 	private visitBoolean(inherited: ResolvedDialect, path: Path): void {
-		if (inherited.dialect.id === 'draft-03' || inherited.dialect.id === 'draft-04') {
+		if (
+			inherited.dialect.id === 'draft-02' ||
+			inherited.dialect.id === 'draft-03' ||
+			inherited.dialect.id === 'draft-04'
+		) {
 			this.report(
 				{
 					kind: 'invalid-keyword',
@@ -340,6 +345,10 @@ function normalizeNode(
 	dialect: Dialect,
 	source: DialectSource
 ): void {
+	if (dialect.id === 'draft-02') {
+		normalizeDraft02Keywords(node);
+	}
+
 	if (dialect.id === 'draft-03') {
 		normalizeDraft03Keywords(node);
 	}
@@ -433,24 +442,120 @@ function toUnknownArray(value: unknown): unknown[] {
 	return Array.isArray(value) ? value.map((entry: unknown) => entry) : [value];
 }
 
+/** Draft-02 keywords: `optional`, `requires` and `divisibleBy`. */
+function normalizeDraft02Keywords(node: Record<string, unknown>): void {
+	normalizeLegacyExtends(node);
+	normalizeLegacyDisallow(node);
+	normalizeLegacyTypeUnion(node);
+	normalizeLegacyPropertyKeywords(node);
+	normalizeLegacyCanEqualBounds(node);
+	normalizeLegacyDivisibleBy(node);
+
+	delete node.optional;
+	delete node.requires;
+}
+
 /**
- * Rewrites the draft-03 keywords whose newer shape the generators expect.
+ * Draft-02 marks a property optional with a boolean, so the parent collects the
+ * required names and the property dependencies from `requires`.
+ */
+function normalizeLegacyPropertyKeywords(node: Record<string, unknown>): void {
+	if (!isPlainObject(node.properties)) {
+		return;
+	}
+
+	const required = legacyRequiredNames(node);
+	const dependencies = legacyPropertyDependencies(node.properties);
+
+	if (required.length > 0) {
+		node.required = required;
+	}
+
+	if (dependencies !== undefined) {
+		const existing = isPlainObject(node.dependencies) ? node.dependencies : {};
+
+		node.dependencies = { ...existing, ...dependencies };
+	}
+}
+
+/**
+ * Property names draft-02 requires: the existing `required` array plus every
+ * property without `optional: true`. Reading the flag also removes it.
+ */
+function legacyRequiredNames(node: Record<string, unknown>): string[] {
+	const required = collectRequiredNames(node, (property) => property.optional !== true);
+
+	if (isPlainObject(node.properties)) {
+		for (const property of Object.values(node.properties)) {
+			if (isPlainObject(property)) {
+				delete property.optional;
+			}
+		}
+	}
+
+	return required;
+}
+
+/** The property dependencies draft-02 spells as `requires`. */
+function legacyPropertyDependencies(
+	properties: Record<string, unknown>
+): Record<string, unknown> | undefined {
+	const dependencies: Record<string, unknown> = {};
+	let found = false;
+
+	for (const [name, property] of Object.entries(properties)) {
+		if (!isPlainObject(property)) {
+			continue;
+		}
+
+		const requires = property.requires;
+
+		if (typeof requires === 'string') {
+			dependencies[name] = [requires];
+			found = true;
+		} else if (isPlainObject(requires)) {
+			dependencies[name] = requires;
+			found = true;
+		}
+
+		delete property.requires;
+	}
+
+	return found ? dependencies : undefined;
+}
+
+/** `minimumCanEqual: false` and `maximumCanEqual: false` make the bound exclusive. */
+function normalizeLegacyCanEqualBounds(node: Record<string, unknown>): void {
+	for (const [flag, bound, exclusive] of [
+		['minimumCanEqual', 'minimum', 'exclusiveMinimum'],
+		['maximumCanEqual', 'maximum', 'exclusiveMaximum'],
+	] as const) {
+		if (node[flag] === false && typeof node[bound] === 'number') {
+			node[exclusive] = node[bound];
+		}
+
+		delete node[flag];
+	}
+}
+
+/**
+ * Draft-03 keywords whose newer shape the generators expect.
  * Draft-03 spells several constraints differently: `divisibleBy` became
  * `multipleOf`, `extends` became `allOf` and `disallow` became `not`. The
  * boolean `required` is hoisted by `Draft03RequiredHoister`, which needs the
  * whole document to follow `$ref`s.
  */
 function normalizeDraft03Keywords(node: Record<string, unknown>): void {
-	normalizeDraft03DivisibleBy(node);
-	normalizeDraft03Extends(node);
-	normalizeDraft03Disallow(node);
-	normalizeDraft03TypeUnion(node);
+	normalizeLegacyDivisibleBy(node);
+	normalizeLegacyExtends(node);
+	normalizeLegacyDisallow(node);
+	normalizeLegacyTypeUnion(node);
 	normalizeDraft03Dependencies(node);
 	// Draft-03 has the boolean `exclusiveMinimum` / `exclusiveMaximum` form.
 	normalizeDraft04ExclusiveBounds(node);
 }
 
-function normalizeDraft03DivisibleBy(node: Record<string, unknown>): void {
+function normalizeLegacyDivisibleBy(node: Record<string, unknown>): void {
 	// `divisibleBy` was renamed `multipleOf` in draft-04.
 	if (typeof node.divisibleBy === 'number' && node.multipleOf === undefined) {
 		node.multipleOf = node.divisibleBy;
@@ -459,7 +564,7 @@ function normalizeDraft03DivisibleBy(node: Record<string, unknown>): void {
 	delete node.divisibleBy;
 }
 
-function normalizeDraft03Extends(node: Record<string, unknown>): void {
+function normalizeLegacyExtends(node: Record<string, unknown>): void {
 	const value: unknown = node.extends;
 
 	if (value === undefined) {
@@ -472,7 +577,7 @@ function normalizeDraft03Extends(node: Record<string, unknown>): void {
 	delete node.extends;
 }
 
-function normalizeDraft03Disallow(node: Record<string, unknown>): void {
+function normalizeLegacyDisallow(node: Record<string, unknown>): void {
 	if (node.disallow === undefined) {
 		return;
 	}
@@ -498,7 +603,7 @@ function normalizeDraft03Dependencies(node: Record<string, unknown>): void {
 	}
 }
 
-function normalizeDraft03TypeUnion(node: Record<string, unknown>): void {
+function normalizeLegacyTypeUnion(node: Record<string, unknown>): void {
 	const { type } = node;
 
 	if (!Array.isArray(type) && !isPlainObject(type)) {
