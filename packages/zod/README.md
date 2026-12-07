@@ -4,6 +4,7 @@
 [![npm weekly downloads](https://img.shields.io/npm/dw/@utilize/zod)](https://www.npmjs.com/package/@utilize/zod)
 [![Unit test coverage](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/coverage-zod.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/CONTRIBUTING.md#coverage-badge)
 
+[![draft-03 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-zod-draft-03.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/zod/README.md#conformance)
 [![draft-04 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-zod-draft-04.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/zod/README.md#conformance)
 [![draft-06 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-zod-draft-06.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/zod/README.md#conformance)
 [![draft-07 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-zod-draft-07.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/zod/README.md#conformance)
@@ -18,7 +19,7 @@ file imports `zod`.
   topologically sorted, each with its `z.infer` type.
 - **Cycles handled.** Getters for object properties, typed `z.lazy()` where a
   getter cannot defer the reference.
-- **Five dialects.** draft-04, draft-06, draft-07, 2019-09 and 2020-12;
+- **Six dialects.** draft-03, draft-04, draft-06, draft-07, 2019-09 and 2020-12;
   `$ref` siblings apply only where the dialect defines them.
 - **100% of the official draft-07 suite.** 304 of 304 cases; 96% line coverage.
 
@@ -268,16 +269,18 @@ defaults to stdout. Every generated file starts with a "do not edit" banner
 
 `--validate` checks each resolved document against the meta-schema of its
 dialect before generating; install `ajv` to use it (draft-04 schemas also
-need `ajv-draft-04`), or pass `--validator <module>` for another validator. See
+need `ajv-draft-04`, and Ajv has no draft-03 meta-schema), or pass
+`--validator <module>` for another validator. See
 [docs/dialects.md](../../docs/dialects.md#schema-validation).
 
 ## Conformance
 
-The official JSON Schema Test Suite is pinned and run for all five dialects. The
+The official JSON Schema Test Suite is pinned and run for all six dialects. The
 badges link here:
 
 | Dialect  | Cases passing | Where the gaps are                                |
 | -------- | ------------- | ------------------------------------------------- |
+| draft-03 | 179 / 179     | —                                                 |
 | draft-04 | 194 / 194     | —                                                 |
 | draft-06 | 263 / 263     | —                                                 |
 | draft-07 | 304 / 304     | —                                                 |
@@ -303,12 +306,12 @@ The suite is pinned to a commit and installed as a dev dependency. Each test
 case is compiled to a Zod schema in memory and every instance from the suite is
 run through `safeParse`.
 
-All five dialects are measured: draft-04, draft-06, draft-07, 2019-09 and
-2020-12. Every dialect is pinned case by case in `knownFailuresByDialect.ts`.
+All six dialects are measured: draft-03, draft-04, draft-06, draft-07, 2019-09
+and 2020-12. Every dialect is pinned case by case in `knownFailuresByDialect.ts`.
 `test/suite/baseline.ts` records the counts the badges render.
 
-Today it passes **1,514 of 1,609 cases** across the five dialects, including every
-draft-04, draft-06 and draft-07 case. Format cases run in the mode they are tagged
+Today it passes **1,693 of 1,788 cases** across the six dialects, including every
+draft-03, draft-04, draft-06 and draft-07 case. Format cases run in the mode they are tagged
 for, so both the annotation and the assertion cases are measured. The remaining
 2019-09 and 2020-12 gaps are dynamic/recursive references, full `unevaluated*`
 annotation propagation, and a few vocabulary/annotation cases.

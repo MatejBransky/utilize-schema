@@ -21,6 +21,7 @@ const twentyTwentyTwelve = 'https://json-schema.org/draft/2020-12/schema';
 
 describe('detectDialect', () => {
 	test.each([
+		['http://json-schema.org/draft-03/schema#', 'draft-03'],
 		['http://json-schema.org/draft-04/schema#', 'draft-04'],
 		['http://json-schema.org/draft-06/schema#', 'draft-06'],
 		['http://json-schema.org/draft-07/schema#', 'draft-07'],
@@ -93,6 +94,53 @@ describe('prepareSchema', () => {
 		expect(map.get(schema)).toEqual({
 			dialect: dialects['2020-12'],
 			source: 'declared',
+		});
+	});
+
+	test('normalizes the draft-03 spellings', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'object',
+			properties: {
+				age: { type: 'integer', divisibleBy: 5, required: true },
+				score: { type: 'number', divisibleBy: 0.5, required: false },
+			},
+			extends: { properties: { base: { type: 'string', required: true } } },
+			disallow: ['integer', 'boolean'],
+			dependencies: { age: 'score' },
+			maximum: 3,
+			exclusiveMaximum: true,
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'object',
+			properties: {
+				age: { type: 'integer', multipleOf: 5 },
+				score: { type: 'number', multipleOf: 0.5 },
+			},
+			required: ['age'],
+			not: { anyOf: [{ type: 'integer' }, { type: 'boolean' }] },
+			dependencies: { age: ['score'] },
+			maximum: 3,
+			exclusiveMaximum: 3,
+			allOf: [{ properties: { base: { type: 'string' } }, required: ['base'] }],
+		});
+	});
+
+	test('normalizes a draft-03 type union with schemas', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: ['string', { type: 'number', minimum: 10 }],
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			anyOf: [{ type: 'string' }, { type: 'number', minimum: 10 }],
 		});
 	});
 

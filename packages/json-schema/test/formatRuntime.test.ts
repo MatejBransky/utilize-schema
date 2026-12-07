@@ -4,6 +4,7 @@ import {
 	formats,
 	formatBase64,
 	formatBase64Url,
+	formatColor,
 	formatCidrv4,
 	formatCidrv6,
 	formatCuid,
@@ -26,6 +27,7 @@ import {
 	formatRegex,
 	formatRelativeJsonPointer,
 	formatTime,
+	formatTimeLegacy,
 	formatUlid,
 	formatUri,
 	formatUriReference,
@@ -39,6 +41,7 @@ import {
 	formatNameFor,
 	formatPattern,
 	hasFormatValidator,
+	validationFormatName,
 } from '../src/formatRuntime';
 
 describe('formatPattern', () => {
@@ -250,5 +253,34 @@ describe('format names', () => {
 
 		expect(formatNameFor('email', formatNames, usedNames)).toBe('formatEmail1');
 		expect(formatNameFor('email', formatNames, usedNames)).toBe('formatEmail1');
+	});
+});
+
+describe('draft-03 formats', () => {
+	test('accepts CSS color keywords and three or six digit hex codes', () => {
+		expect(formatColor('fuchsia')).toBe(true);
+		expect(formatColor('RebeccaPurple')).toBe(true);
+		expect(formatColor('#C89')).toBe(true);
+		expect(formatColor('#CC8899')).toBe(true);
+		expect(formatColor('#00332520')).toBe(false);
+		expect(formatColor('puce')).toBe(false);
+		expect(formatColor('light_grayish_red-violet')).toBe(false);
+	});
+
+	test('accepts hh:mm:ss without an offset', () => {
+		expect(formatTimeLegacy('08:30:06')).toBe(true);
+		expect(formatTimeLegacy('23:59:59')).toBe(true);
+		expect(formatTimeLegacy('8:30 AM')).toBe(false);
+		expect(formatTimeLegacy('2020-11-28T23:55:45Z')).toBe(false);
+		expect(formatTimeLegacy('08:30:06Z')).toBe(false);
+	});
+
+	test('maps the legacy format names to their validators', () => {
+		expect(validationFormatName('ip-address', 'draft-03')).toBe('ipv4');
+		expect(validationFormatName('host-name', 'draft-03')).toBe('hostname-legacy');
+		expect(validationFormatName('time', 'draft-03')).toBe('time-legacy');
+		expect(validationFormatName('hostname', 'draft-06')).toBe('hostname-legacy');
+		expect(validationFormatName('hostname', 'draft-07')).toBe('hostname');
+		expect(validationFormatName('email', 'draft-03')).toBe('email');
 	});
 });

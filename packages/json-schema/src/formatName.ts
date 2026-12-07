@@ -32,6 +32,8 @@ export const formatNames = [
 	'cidrv4',
 	'cidrv6',
 	'regex',
+	'color',
+	'time-legacy',
 ] as const;
 
 /** `date-time` becomes `formatDateTime`, matching the runtime export. */

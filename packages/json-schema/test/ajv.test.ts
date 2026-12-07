@@ -6,6 +6,18 @@ import { ajvValidator } from '../src/validate/ajv';
 const context = (dialect: DialectId) => ({ filePath: 'schema.json', dialect });
 
 describe('Ajv validator', () => {
+	test('rejects draft-03 validation with a clear error', async () => {
+		await expect(ajvValidator({ type: 'string' }, context('draft-03'))).rejects.toThrow(
+			/no draft-03 support/
+		);
+	});
+
+	test('rejects a boolean draft-03 document', async () => {
+		expect(await ajvValidator(true, context('draft-03'))).toEqual([
+			{ pointer: '', message: 'must be object', keyword: 'type' },
+		]);
+	});
+
 	test('reports a type that is not a JSON Schema type', async () => {
 		expect(await ajvValidator({ type: 'nonsense' }, context('draft-07'))).toContainEqual({
 			pointer: '/type',

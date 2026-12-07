@@ -1,4 +1,9 @@
-import { hasFormatValidator, isKeywordApplicable, schemaRecord } from '@utilize/json-schema';
+import {
+	hasFormatValidator,
+	isKeywordApplicable,
+	schemaRecord,
+	validationFormatName,
+} from '@utilize/json-schema';
 import type { Dialect, ParsedJSONSchemaObject } from '@utilize/json-schema';
 
 import { generateArray } from './array';
@@ -65,7 +70,7 @@ function appliesTo(
 
 	switch (type) {
 		case 'string':
-			return appliesToString(schema, assertFormats, anyKeyword);
+			return appliesToString(schema, dialect, assertFormats, anyKeyword);
 		case 'number':
 			return anyKeyword([
 				'minimum',
@@ -109,6 +114,7 @@ function appliesTo(
  */
 function appliesToString(
 	schema: ParsedJSONSchemaObject,
+	dialect: Dialect,
 	assertFormats: boolean,
 	anyKeyword: (keywords: string[]) => boolean
 ): boolean {
@@ -116,5 +122,9 @@ function appliesToString(
 		return true;
 	}
 
-	return assertFormats && typeof schema.format === 'string' && hasFormatValidator(schema.format);
+	return (
+		assertFormats &&
+		typeof schema.format === 'string' &&
+		hasFormatValidator(validationFormatName(schema.format, dialect.id))
+	);
 }
