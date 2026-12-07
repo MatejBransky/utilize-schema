@@ -36,11 +36,12 @@ trustPolicyExclude:
   - tsrs
 blockExoticSubdeps: true
 
-# monaco-editor@0.57.0 pins dompurify to exactly 3.4.15, which is affected by
-# critical and high XSS advisories (GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr).
-# Remove this override once monaco-editor depends on dompurify >=3.4.17.
+# monaco-editor@0.58.0 pins dompurify to exactly 3.4.17, which is affected by
+# critical and high XSS advisories (GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr,
+# and GHSA-hrxw-jjj6-2g2j, patched in 3.5.0). Remove this override once
+# monaco-editor depends on a patched dompurify.
 overrides:
-  dompurify: '^3.4.18'
+  dompurify: '^3.5.0'
 
 # GHSA-fc5q-39xc-vjpf is disputed upstream and revoked by Snyk; picomatch has
 # no patched release yet. Without this the weekly Audit workflow stays red for
