@@ -26,6 +26,7 @@ const LEGACY_DIALECTS: ReadonlySet<DialectId> = new Set(['draft-02', 'draft-03',
 const metaSchemas: Record<DialectId, string> = {
 	// Ajv 8 has no meta-schema for the pre-draft-04 dialects; `createAjv`
 	// rejects them first.
+	'draft-01': 'http://json-schema.org/draft-01/schema#',
 	'draft-02': 'http://json-schema.org/draft-02/schema#',
 	'draft-03': 'http://json-schema.org/draft-03/schema#',
 	'draft-04': 'http://json-schema.org/draft-04/schema#',
@@ -164,6 +165,7 @@ async function ajvFor(dialect: DialectId): Promise<Ajv> {
 
 async function createAjv(dialect: DialectId): Promise<Ajv> {
 	switch (dialect) {
+		case 'draft-01':
 		case 'draft-02':
 		case 'draft-03':
 			throw new Error(unsupportedLegacyDraftMessage(dialect));
