@@ -1,3 +1,4 @@
+import type { JSONSchema } from '@utilize/json-schema';
 import { describe, expect, test } from 'vitest';
 
 import { compile, ts } from './test-utils';
@@ -27,6 +28,28 @@ describe('code generation of basic types', () => {
 				age?: number;
 				active?: boolean;
 				tags?: Array<string>;
+				[key: string]: unknown;
+			}
+		`);
+	});
+
+	test('draft-02 properties are required unless optional is true', async () => {
+		const name: JSONSchema = { type: 'string' };
+		const nickname: JSONSchema & { optional: boolean } = {
+			type: 'string',
+			optional: true,
+		};
+
+		await expect(
+			compile({
+				$schema: 'http://json-schema.org/draft-02/schema#',
+				type: 'object',
+				properties: { name, nickname },
+			})
+		).toMatchCode(ts`
+			export interface Root {
+				name: string;
+				nickname?: string;
 				[key: string]: unknown;
 			}
 		`);

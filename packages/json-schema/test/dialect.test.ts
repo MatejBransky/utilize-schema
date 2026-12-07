@@ -21,6 +21,8 @@ const twentyTwentyTwelve = 'https://json-schema.org/draft/2020-12/schema';
 
 describe('detectDialect', () => {
 	test.each([
+		['http://json-schema.org/draft-02/schema#', 'draft-02'],
+		['http://json-schema.org/draft-02/hyper-schema#', 'draft-02'],
 		['http://json-schema.org/draft-03/schema#', 'draft-03'],
 		['http://json-schema.org/draft-04/schema#', 'draft-04'],
 		['http://json-schema.org/draft-06/schema#', 'draft-06'],
@@ -141,6 +143,45 @@ describe('prepareSchema', () => {
 		expect(schema).toEqual({
 			$schema: 'http://json-schema.org/draft-03/schema#',
 			anyOf: [{ type: 'string' }, { type: 'number', minimum: 10 }],
+		});
+	});
+
+	test('normalizes the draft-02 spellings', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { type: 'string', optional: true },
+				town: { type: 'string', requires: 'state' },
+				state: { type: 'string', optional: true },
+				score: {
+					type: 'number',
+					minimum: 5,
+					minimumCanEqual: false,
+					divisibleBy: 0.5,
+				},
+			},
+			extends: { properties: { base: { type: 'string' } } },
+			disallow: 'boolean',
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { type: 'string' },
+				town: { type: 'string' },
+				state: { type: 'string' },
+				score: { type: 'number', minimum: 5, exclusiveMinimum: 5, multipleOf: 0.5 },
+			},
+			required: ['name', 'town', 'score'],
+			dependencies: { town: ['state'] },
+			not: { type: 'boolean' },
+			allOf: [{ properties: { base: { type: 'string' } }, required: ['base'] }],
 		});
 	});
 

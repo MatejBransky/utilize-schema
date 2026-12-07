@@ -2,7 +2,7 @@
 
 **Convert JSON Schema to Zod, Effect Schema, or plain TypeScript.** One parser
 resolves local, external and cyclic `$ref` links into standalone schemas and
-types for every dialect from draft-03 to 2020-12.
+types for every dialect from draft-02 to 2020-12.
 
 [![Check](https://img.shields.io/github/actions/workflow/status/MatejBransky/utilize-schema/check.yml?branch=main&label=check)](https://github.com/MatejBransky/utilize-schema/actions/workflows/check.yml)
 [![Codebase health](.github/badges/fallow-health.svg)](CONTRIBUTING.md#what-fallow-enforces-here)
@@ -36,13 +36,14 @@ types for every dialect from draft-03 to 2020-12.
   `externalSchemas`.
 - **Every definition is standalone.** `$defs` and `definitions` each get their
   own schema or type. Zod also orders them by dependency.
-- **Dialect-aware.** Draft-03/04/06/07 are read natively, 2019-09 and 2020-12 are
+- **Dialect-aware.** Draft-02/03/04/06/07 are read natively, 2019-09 and 2020-12 are
   normalized. `$schema` is resolved per schema resource and `$ref` siblings are
   applied only where the dialect defines them. The per-dialect rules are in
   [docs/dialects.md](./docs/dialects.md).
 - **Proven on the official suite.** Draft-03, draft-04, draft-06 and draft-07 score every case for Zod and
-  Effect Schema; TypeScript scores 192/285 on draft-07. Six dialects are
-  measured. See [supported features](#supported-features).
+  Effect Schema; TypeScript scores 192/285 on draft-07. Six dialects have
+  official-suite coverage; draft-02 predates the suite and is covered by the
+  repository's own tests. See [supported features](#supported-features).
 - **Types without runtime.** `@utilize/typescript` emits interfaces and aliases
   only; the output imports nothing.
 
