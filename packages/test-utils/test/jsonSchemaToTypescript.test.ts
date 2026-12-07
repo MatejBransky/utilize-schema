@@ -37,6 +37,7 @@ interface DialectMeasurement {
 }
 
 const DIALECTS = {
+	'draft-03': OTHER_DIALECTS['draft-03'],
 	'draft-04': OTHER_DIALECTS['draft-04'],
 	'draft-06': OTHER_DIALECTS['draft-06'],
 	'draft-07': DRAFT_7,
@@ -44,7 +45,14 @@ const DIALECTS = {
 	'2020-12': OTHER_DIALECTS['2020-12'],
 } as const satisfies Record<string, Dialect>;
 
-const DIALECT_NAMES = ['draft-04', 'draft-06', 'draft-07', '2019-09', '2020-12'] as const;
+const DIALECT_NAMES = [
+	'draft-03',
+	'draft-04',
+	'draft-06',
+	'draft-07',
+	'2019-09',
+	'2020-12',
+] as const;
 
 async function measure(token: Dialect): Promise<DialectMeasurement> {
 	const { runnable } = selectCases(files, token);

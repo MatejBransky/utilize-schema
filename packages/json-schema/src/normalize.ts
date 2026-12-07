@@ -92,7 +92,7 @@ class SchemaNormalizer {
 	}
 
 	private visitBoolean(inherited: ResolvedDialect, path: Path): void {
-		if (inherited.dialect.id === 'draft-04') {
+		if (inherited.dialect.id === 'draft-03' || inherited.dialect.id === 'draft-04') {
 			this.report(
 				{
 					kind: 'invalid-keyword',
@@ -330,6 +330,10 @@ function normalizeNode(
 	dialect: Dialect,
 	source: DialectSource
 ): void {
+	if (dialect.id === 'draft-03') {
+		normalizeDraft03Keywords(node);
+	}
+
 	if (dialect.id === 'draft-04') {
 		normalizeDraft04ExclusiveBounds(node);
 	}
@@ -408,6 +412,147 @@ function normalizeDependentKeywords(node: Record<string, unknown>): void {
 	if (Object.keys(dependencies).length > 0) {
 		node.dependencies = dependencies;
 	}
+}
+
+/** Reads a keyword that may hold one value or an array of them. */
+function toUnknownArray(value: unknown): unknown[] {
+	if (value === undefined) {
+		return [];
+	}
+
+	return Array.isArray(value) ? value.map((entry: unknown) => entry) : [value];
+}
+
+/**
+ * Rewrites the draft-03 keywords whose newer shape the generators expect.
+ * Draft-03 spells several constraints differently: `divisibleBy` became
+ * `multipleOf`, `extends` became `allOf`, `disallow` became `not`, and
+ * `required` is a boolean on the property schema instead of an array on the
+ * object that holds `properties`.
+ */
+function normalizeDraft03Keywords(node: Record<string, unknown>): void {
+	hoistDraft03Required(node);
+	normalizeDraft03DivisibleBy(node);
+	normalizeDraft03Extends(node);
+	normalizeDraft03Disallow(node);
+	normalizeDraft03TypeUnion(node);
+	normalizeDraft03Dependencies(node);
+	// Draft-03 has the boolean `exclusiveMinimum` / `exclusiveMaximum` form.
+	normalizeDraft04ExclusiveBounds(node);
+}
+
+function hoistDraft03Required(node: Record<string, unknown>): void {
+	const required = draft03RequiredNames(node);
+	removeDraft03BooleanRequired(node);
+
+	if (required.length > 0) {
+		node.required = required;
+	} else if (typeof node.required === 'boolean') {
+		// Outside a property definition a boolean `required` has no meaning.
+		delete node.required;
+	}
+}
+
+/** The names draft-03 marks required, from the array form and the property flags. */
+function draft03RequiredNames(node: Record<string, unknown>): string[] {
+	const required = new Set<string>(
+		Array.isArray(node.required)
+			? node.required.filter((name): name is string => typeof name === 'string')
+			: []
+	);
+
+	if (isPlainObject(node.properties)) {
+		for (const [name, property] of Object.entries(node.properties)) {
+			if (isPlainObject(property) && property.required === true) {
+				required.add(name);
+			}
+		}
+	}
+
+	return [...required];
+}
+
+/** Drops the boolean `required` that only draft-03 property schemas carry. */
+function removeDraft03BooleanRequired(node: Record<string, unknown>): void {
+	if (!isPlainObject(node.properties)) {
+		return;
+	}
+
+	for (const property of Object.values(node.properties)) {
+		if (isPlainObject(property) && typeof property.required === 'boolean') {
+			delete property.required;
+		}
+	}
+}
+
+function normalizeDraft03DivisibleBy(node: Record<string, unknown>): void {
+	// `divisibleBy` was renamed `multipleOf` in draft-04.
+	if (typeof node.divisibleBy === 'number' && node.multipleOf === undefined) {
+		node.multipleOf = node.divisibleBy;
+	}
+
+	delete node.divisibleBy;
+}
+
+function normalizeDraft03Extends(node: Record<string, unknown>): void {
+	const value: unknown = node.extends;
+
+	if (value === undefined) {
+		return;
+	}
+
+	const allOf: unknown = node.allOf;
+
+	node.allOf = [...toUnknownArray(allOf), ...toUnknownArray(value)];
+	delete node.extends;
+}
+
+function normalizeDraft03Disallow(node: Record<string, unknown>): void {
+	if (node.disallow === undefined) {
+		return;
+	}
+
+	const disallowed = toUnknownArray(node.disallow);
+	const branches = disallowed.map((entry) => (isPlainObject(entry) ? entry : { type: entry }));
+	const excluded: unknown = branches.length === 1 ? branches[0] : { anyOf: branches };
+
+	node.not = node.not === undefined ? excluded : { allOf: [node.not, excluded] };
+	delete node.disallow;
+}
+
+function normalizeDraft03Dependencies(node: Record<string, unknown>): void {
+	if (!isPlainObject(node.dependencies)) {
+		return;
+	}
+
+	for (const [name, dependency] of Object.entries(node.dependencies)) {
+		// Draft-03 allows a single property name where draft-04 requires an array.
+		if (typeof dependency === 'string') {
+			node.dependencies[name] = [dependency];
+		}
+	}
+}
+
+function normalizeDraft03TypeUnion(node: Record<string, unknown>): void {
+	const { type } = node;
+
+	if (!Array.isArray(type) && !isPlainObject(type)) {
+		return;
+	}
+
+	if (Array.isArray(type) && !type.some(isPlainObject)) {
+		return;
+	}
+
+	// Draft-03 allows schemas next to type names in `type`; every entry is an
+	// alternative the instance may match.
+	const branches = toUnknownArray(type).map((entry) =>
+		isPlainObject(entry) ? entry : { type: entry }
+	);
+	const anyOf: unknown = node.anyOf;
+
+	node.anyOf = [...toUnknownArray(anyOf), ...branches];
+	delete node.type;
 }
 
 function normalizeDraft04ExclusiveBounds(node: Record<string, unknown>) {
