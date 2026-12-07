@@ -215,8 +215,23 @@ describe('keywords outside the dialect', () => {
 	});
 });
 
-describe('draft-02', () => {
+describe('draft-01 and draft-02', () => {
+	const draft01 = 'http://json-schema.org/draft-01/schema#';
 	const draft02 = 'http://json-schema.org/draft-02/schema#';
+
+	test('draft-01 properties are required unless optional', async () => {
+		const name: TestSchema = { type: 'string' };
+		const nickname: TestSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToSchema({
+			$schema: draft01,
+			type: 'object',
+			properties: { name, nickname },
+		} satisfies TestSchema);
+
+		expect(decode(Root, { name: 'a' })).toEqual({ name: 'a' });
+		expect(decode(Root, { name: 'a', nickname: 'b' })).toEqual({ name: 'a', nickname: 'b' });
+		expect(decode(Root, { nickname: 'b' })).toBeUndefined();
+	});
 
 	test('draft-02 requires adds a property dependency', async () => {
 		const town: TestSchema & { requires: string; optional: boolean } = {
