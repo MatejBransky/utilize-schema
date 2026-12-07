@@ -26,6 +26,12 @@ const expectedLabels = [
 	'GitHub',
 ];
 
+// A snapshot ends with synthetic containers rather than controls: `more`
+// counts what a long page left out, and `closed` names the closed tabs and
+// sections an act can still reach. Neither is a control, so neither has a
+// label; every real component must.
+const SNAPSHOT_CONTAINERS = new Set(['closed', 'more']);
+
 export function expectAgentSnapshotLabels(
 	agent: TestAgent,
 	extraLabels: string[] = [],
@@ -33,7 +39,7 @@ export function expectAgentSnapshotLabels(
 ) {
 	const components = agent
 		.snapshot()
-		.filter((entry) => !entry.offPage && entry.component !== 'more');
+		.filter((entry) => !entry.offPage && !SNAPSHOT_CONTAINERS.has(entry.component));
 
 	for (const entry of components) {
 		expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
