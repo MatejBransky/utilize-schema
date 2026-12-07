@@ -42,7 +42,7 @@ generators share:
 - The **`@utilize/json-schema/validate/ajv` entry** holds the optional Ajv
   adapter the CLIs use for `--validate`; `validateSchema` itself accepts any
   callback. It loads only when validation is asked for; `ajv` is an optional
-  peer dependency, draft-04 schemas also need `ajv-draft-04`, and draft-02 and
+  peer dependency, draft-04 schemas also need `ajv-draft-04`, and draft-01 through
   draft-03 have no Ajv meta-schema at all.
 - `@utilize/zod`, `@utilize/effect` and `@utilize/typescript` add only the code
   emitter and the target-specific handling on top.

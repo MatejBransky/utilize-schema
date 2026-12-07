@@ -93,6 +93,7 @@ class SchemaNormalizer {
 
 	private visitBoolean(inherited: ResolvedDialect, path: Path): void {
 		if (
+			inherited.dialect.id === 'draft-01' ||
 			inherited.dialect.id === 'draft-02' ||
 			inherited.dialect.id === 'draft-03' ||
 			inherited.dialect.id === 'draft-04'
@@ -334,6 +335,10 @@ function normalizeNode(
 	dialect: Dialect,
 	source: DialectSource
 ): void {
+	if (dialect.id === 'draft-01') {
+		normalizeDraft01Keywords(node);
+	}
+
 	if (dialect.id === 'draft-02') {
 		normalizeDraft02Keywords(node);
 	}
@@ -429,6 +434,29 @@ function toUnknownArray(value: unknown): unknown[] {
 	}
 
 	return Array.isArray(value) ? value.map((entry: unknown) => entry) : [value];
+}
+
+/**
+ * Draft-01 keywords. Properties are required unless `optional` is true,
+ * `requires` is a property dependency, and `minimumCanEqual` /
+ * `maximumCanEqual` decide whether a bound is exclusive.
+ */
+function normalizeDraft01Keywords(node: Record<string, unknown>): void {
+	normalizeLegacyExtends(node);
+	normalizeLegacyDisallow(node);
+	normalizeLegacyTypeUnion(node);
+	normalizeLegacyPropertyKeywords(node);
+	normalizeLegacyCanEqualBounds(node);
+
+	delete node.optional;
+	delete node.requires;
+
+	// `maxDecimal` limits how many decimal places a number may have. No
+	// generator can express that yet, and ignoring it would validate looser
+	// than the schema, so fail instead.
+	if (node.maxDecimal !== undefined) {
+		throw new UnsupportedSchemaFeatureError('maxDecimal');
+	}
 }
 
 /** Draft-02 keywords: `optional`, `requires` and `divisibleBy`. */

@@ -26,8 +26,8 @@ draft-03, draft-04, draft-06 and draft-07 case in the pinned suite (`e2a68a1`):
 | 2020-12   |         376 / 431 |         374 / 431 |
 | **Total** | **1,693 / 1,788** | **1,689 / 1,788** |
 
-Draft-02 predates the official suite, so it has no row here; the parser and the
-generators cover it with the repository's own tests.
+Draft-01 and draft-02 predate the official suite, so they have no row here; the
+parser and the generators cover them with the repository's own tests.
 
 Format cases run in the mode they are tagged for: `format-annotation` with
 `formatMode: 'annotate'`, `format-assertion` with `formatMode: 'assert'`. Cases

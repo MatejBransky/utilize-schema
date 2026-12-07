@@ -21,6 +21,8 @@ const twentyTwentyTwelve = 'https://json-schema.org/draft/2020-12/schema';
 
 describe('detectDialect', () => {
 	test.each([
+		['http://json-schema.org/draft-01/schema#', 'draft-01'],
+		['http://json-schema.org/draft-01/hyper-schema#', 'draft-01'],
 		['http://json-schema.org/draft-02/schema#', 'draft-02'],
 		['http://json-schema.org/draft-02/hyper-schema#', 'draft-02'],
 		['http://json-schema.org/draft-03/schema#', 'draft-03'],
@@ -183,6 +185,38 @@ describe('prepareSchema', () => {
 			not: { type: 'boolean' },
 			allOf: [{ properties: { base: { type: 'string' } }, required: ['base'] }],
 		});
+	});
+
+	test('reads a schema-valued requires as a dependency schema', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'object',
+			properties: {
+				town: { type: 'string', requires: { properties: { state: { type: 'string' } } } },
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'object',
+			properties: { town: { type: 'string' } },
+			required: ['town'],
+			dependencies: {
+				town: { properties: { state: { type: 'string' } }, required: ['state'] },
+			},
+		});
+	});
+
+	test('rejects draft-01 maxDecimal', () => {
+		expect(() =>
+			prepareSchema({
+				$schema: 'http://json-schema.org/draft-01/schema#',
+				type: 'number',
+				maxDecimal: 2,
+			})
+		).toThrow(/"maxDecimal" is not supported/);
 	});
 
 	test('visits a shared schema node only once', () => {

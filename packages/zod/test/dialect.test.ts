@@ -227,8 +227,23 @@ describe('keywords outside the dialect', () => {
 	});
 });
 
-describe('draft-02', () => {
+describe('draft-01 and draft-02', () => {
+	const draft01 = 'http://json-schema.org/draft-01/schema#';
 	const draft02 = 'http://json-schema.org/draft-02/schema#';
+
+	test('draft-01 properties are required unless optional', async () => {
+		const name: JSONSchema = { type: 'string' };
+		const nickname: JSONSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToZod({
+			$schema: draft01,
+			type: 'object',
+			properties: { name, nickname },
+		});
+
+		expect(Root.safeParse({ name: 'a' }).success).toBe(true);
+		expect(Root.safeParse({ name: 'a', nickname: 'b' }).success).toBe(true);
+		expect(Root.safeParse({ nickname: 'b' }).success).toBe(false);
+	});
 
 	test('draft-02 requires adds a property dependency', async () => {
 		const town: JSONSchema & { requires: string; optional: boolean } = {
