@@ -2,7 +2,7 @@
 
 **Convert JSON Schema to Zod, Effect Schema, or plain TypeScript.** One parser
 resolves local, external and cyclic `$ref` links into standalone schemas and
-types for every dialect from draft-04 to 2020-12.
+types for every dialect from draft-03 to 2020-12.
 
 [![Check](https://img.shields.io/github/actions/workflow/status/MatejBransky/utilize-schema/check.yml?branch=main&label=check)](https://github.com/MatejBransky/utilize-schema/actions/workflows/check.yml)
 [![Codebase health](.github/badges/fallow-health.svg)](CONTRIBUTING.md#what-fallow-enforces-here)
@@ -36,12 +36,12 @@ types for every dialect from draft-04 to 2020-12.
   `externalSchemas`.
 - **Every definition is standalone.** `$defs` and `definitions` each get their
   own schema or type. Zod also orders them by dependency.
-- **Dialect-aware.** Draft-04/06/07 are read natively, 2019-09 and 2020-12 are
+- **Dialect-aware.** Draft-03/04/06/07 are read natively, 2019-09 and 2020-12 are
   normalized. `$schema` is resolved per schema resource and `$ref` siblings are
   applied only where the dialect defines them. The per-dialect rules are in
   [docs/dialects.md](./docs/dialects.md).
-- **Proven on the official suite.** Draft-07 scores 304/304 cases for Zod,
-  304/304 for Effect Schema and 192/285 for TypeScript; five dialects are
+- **Proven on the official suite.** Draft-03, draft-04, draft-06 and draft-07 score every case for Zod and
+  Effect Schema; TypeScript scores 192/285 on draft-07. Six dialects are
   measured. See [supported features](#supported-features).
 - **Types without runtime.** `@utilize/typescript` emits interfaces and aliases
   only; the output imports nothing.
@@ -141,14 +141,14 @@ type-level runner, for a like-for-like comparison ([methodology](./docs/conforma
 Regenerate both with `pnpm badge:coverage` and `pnpm badge:suite`.
 
 <details>
-<summary>Conformance badges for all five dialects</summary>
+<summary>Conformance badges for all six dialects</summary>
 
-| Project                                                                             | draft-04                                                                                                                            | draft-06                                                                                                                            | draft-07                                                                                                                            | 2019-09                                                                                                                           | 2020-12                                                                                                                           |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [`@utilize/zod`](./packages/zod)                                                    | [![draft-04 conformance](.github/badges/suite-zod-draft-04.svg)](./packages/zod/README.md#conformance)                              | [![draft-06 conformance](.github/badges/suite-zod-draft-06.svg)](./packages/zod/README.md#conformance)                              | [![draft-07 conformance](.github/badges/suite-zod-draft-07.svg)](./packages/zod/README.md#conformance)                              | [![2019-09 conformance](.github/badges/suite-zod-2019-09.svg)](./packages/zod/README.md#conformance)                              | [![2020-12 conformance](.github/badges/suite-zod-2020-12.svg)](./packages/zod/README.md#conformance)                              |
-| [`@utilize/effect`](./packages/effect)                                              | [![draft-04 conformance](.github/badges/suite-effect-draft-04.svg)](./packages/effect/README.md#conformance)                        | [![draft-06 conformance](.github/badges/suite-effect-draft-06.svg)](./packages/effect/README.md#conformance)                        | [![draft-07 conformance](.github/badges/suite-effect-draft-07.svg)](./packages/effect/README.md#conformance)                        | [![2019-09 conformance](.github/badges/suite-effect-2019-09.svg)](./packages/effect/README.md#conformance)                        | [![2020-12 conformance](.github/badges/suite-effect-2020-12.svg)](./packages/effect/README.md#conformance)                        |
-| [`@utilize/typescript`](./packages/typescript)                                      | [![draft-04 conformance](.github/badges/suite-typescript-draft-04.svg)](./packages/typescript/README.md#conformance)                | [![draft-06 conformance](.github/badges/suite-typescript-draft-06.svg)](./packages/typescript/README.md#conformance)                | [![draft-07 conformance](.github/badges/suite-typescript-draft-07.svg)](./packages/typescript/README.md#conformance)                | [![2019-09 conformance](.github/badges/suite-typescript-2019-09.svg)](./packages/typescript/README.md#conformance)                | [![2020-12 conformance](.github/badges/suite-typescript-2020-12.svg)](./packages/typescript/README.md#conformance)                |
-| [`json-schema-to-typescript`](https://github.com/bcherny/json-schema-to-typescript) | [![draft-04 conformance](.github/badges/suite-json-schema-to-typescript-draft-04.svg)](./docs/conformance.md#type-level-comparison) | [![draft-06 conformance](.github/badges/suite-json-schema-to-typescript-draft-06.svg)](./docs/conformance.md#type-level-comparison) | [![draft-07 conformance](.github/badges/suite-json-schema-to-typescript-draft-07.svg)](./docs/conformance.md#type-level-comparison) | [![2019-09 conformance](.github/badges/suite-json-schema-to-typescript-2019-09.svg)](./docs/conformance.md#type-level-comparison) | [![2020-12 conformance](.github/badges/suite-json-schema-to-typescript-2020-12.svg)](./docs/conformance.md#type-level-comparison) |
+| Project                                                                             | draft-03                                                                                                                            | draft-04                                                                                                                            | draft-06                                                                                                                            | draft-07                                                                                                                            | 2019-09                                                                                                                           | 2020-12                                                                                                                           |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`@utilize/zod`](./packages/zod)                                                    | [![draft-03 conformance](.github/badges/suite-zod-draft-03.svg)](./packages/zod/README.md#conformance)                              | [![draft-04 conformance](.github/badges/suite-zod-draft-04.svg)](./packages/zod/README.md#conformance)                              | [![draft-06 conformance](.github/badges/suite-zod-draft-06.svg)](./packages/zod/README.md#conformance)                              | [![draft-07 conformance](.github/badges/suite-zod-draft-07.svg)](./packages/zod/README.md#conformance)                              | [![2019-09 conformance](.github/badges/suite-zod-2019-09.svg)](./packages/zod/README.md#conformance)                              | [![2020-12 conformance](.github/badges/suite-zod-2020-12.svg)](./packages/zod/README.md#conformance)                              |
+| [`@utilize/effect`](./packages/effect)                                              | [![draft-03 conformance](.github/badges/suite-effect-draft-03.svg)](./packages/effect/README.md#conformance)                        | [![draft-04 conformance](.github/badges/suite-effect-draft-04.svg)](./packages/effect/README.md#conformance)                        | [![draft-06 conformance](.github/badges/suite-effect-draft-06.svg)](./packages/effect/README.md#conformance)                        | [![draft-07 conformance](.github/badges/suite-effect-draft-07.svg)](./packages/effect/README.md#conformance)                        | [![2019-09 conformance](.github/badges/suite-effect-2019-09.svg)](./packages/effect/README.md#conformance)                        | [![2020-12 conformance](.github/badges/suite-effect-2020-12.svg)](./packages/effect/README.md#conformance)                        |
+| [`@utilize/typescript`](./packages/typescript)                                      | [![draft-03 conformance](.github/badges/suite-typescript-draft-03.svg)](./packages/typescript/README.md#conformance)                | [![draft-04 conformance](.github/badges/suite-typescript-draft-04.svg)](./packages/typescript/README.md#conformance)                | [![draft-06 conformance](.github/badges/suite-typescript-draft-06.svg)](./packages/typescript/README.md#conformance)                | [![draft-07 conformance](.github/badges/suite-typescript-draft-07.svg)](./packages/typescript/README.md#conformance)                | [![2019-09 conformance](.github/badges/suite-typescript-2019-09.svg)](./packages/typescript/README.md#conformance)                | [![2020-12 conformance](.github/badges/suite-typescript-2020-12.svg)](./packages/typescript/README.md#conformance)                |
+| [`json-schema-to-typescript`](https://github.com/bcherny/json-schema-to-typescript) | [![draft-03 conformance](.github/badges/suite-json-schema-to-typescript-draft-03.svg)](./docs/conformance.md#type-level-comparison) | [![draft-04 conformance](.github/badges/suite-json-schema-to-typescript-draft-04.svg)](./docs/conformance.md#type-level-comparison) | [![draft-06 conformance](.github/badges/suite-json-schema-to-typescript-draft-06.svg)](./docs/conformance.md#type-level-comparison) | [![draft-07 conformance](.github/badges/suite-json-schema-to-typescript-draft-07.svg)](./docs/conformance.md#type-level-comparison) | [![2019-09 conformance](.github/badges/suite-json-schema-to-typescript-2019-09.svg)](./docs/conformance.md#type-level-comparison) | [![2020-12 conformance](.github/badges/suite-json-schema-to-typescript-2020-12.svg)](./docs/conformance.md#type-level-comparison) |
 
 </details>
 
@@ -192,7 +192,8 @@ directory or stdout. Generated files start with a "do not edit" banner
 `--validate` checks every resolved document against the meta-schema of the
 dialect the parser resolves, and stops before writing anything when a schema is
 invalid. It needs the optional `ajv` package; pass `--validator <module>`
-to use another validator instead. Draft-04 schemas also need `ajv-draft-04`.
+to use another validator instead. Draft-04 schemas also need `ajv-draft-04`, and
+Ajv has no draft-03 meta-schema, so draft-03 documents need another validator.
 See [docs/dialects.md](./docs/dialects.md#schema-validation).
 
 ---
@@ -250,9 +251,10 @@ ignored. Use Zod or Effect Schema when you need runtime validation.
 Official-suite numbers, with every measured dialect pinned in the package
 baselines:
 
-- **Zod:** 1,514 of 1,609 cases; draft-04, draft-06 and draft-07 are complete.
-- **Effect Schema:** 1,510 of 1,609 cases; draft-04, draft-06 and draft-07 are complete.
-- **TypeScript:** 192 of 285 draft-07 cases at the type level (795 of 972 instances).
+- **Zod:** 1,693 of 1,788 cases; draft-03, draft-04, draft-06 and draft-07 are complete.
+- **Effect Schema:** 1,689 of 1,788 cases; draft-03, draft-04, draft-06 and draft-07 are complete.
+- **TypeScript:** 192 of 285 draft-07 cases at the type level (795 of 972 instances),
+  and 120 of 169 draft-03 cases.
 
 The remaining runtime gaps are dynamic/recursive references, full `unevaluated*`
 annotation propagation, and a few vocabulary/annotation cases.

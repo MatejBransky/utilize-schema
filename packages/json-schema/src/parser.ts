@@ -278,13 +278,16 @@ function addLegacyIdAliases(
 	}
 }
 
+/** Dialects whose identifier keyword is `id`, which `$RefParser` does not follow. */
+const LEGACY_ID_DIALECTS: ReadonlySet<DialectId> = new Set(['draft-03', 'draft-04']);
+
 function prepareLegacyId(
 	node: JSONSchema,
 	dialect: DialectId,
 	aliases: WeakSet<object>,
 	ignored: WeakMap<object, string>
 ): void {
-	if (dialect !== 'draft-04' || typeof node.id !== 'string') {
+	if (!LEGACY_ID_DIALECTS.has(dialect) || typeof node.id !== 'string') {
 		return;
 	}
 

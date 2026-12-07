@@ -1,6 +1,7 @@
 import { formatConstantBase } from './formatName';
 import { exactEnd } from './formatSources';
 import { formats } from './formats';
+import type { DialectId } from './dialect';
 
 import { allocateName } from './resolveName';
 
@@ -36,6 +37,36 @@ export function formatPattern(format: string): string | undefined {
  */
 export function hasFormatValidator(format: string): boolean {
 	return Object.hasOwn(formats, format);
+}
+
+/**
+ * The validator name for a `format`. Draft-03 spelled several formats
+ * differently, and the older drafts accept the wider hostname rules the later
+ * ones tightened.
+ */
+export function validationFormatName(format: string, dialect: DialectId): string {
+	if (dialect === 'draft-03') {
+		if (format === 'ip-address') {
+			return 'ipv4';
+		}
+
+		if (format === 'host-name') {
+			return 'hostname-legacy';
+		}
+
+		if (format === 'time') {
+			return 'time-legacy';
+		}
+	}
+
+	if (
+		format === 'hostname' &&
+		(dialect === 'draft-03' || dialect === 'draft-04' || dialect === 'draft-06')
+	) {
+		return 'hostname-legacy';
+	}
+
+	return format;
 }
 
 /** Allocates one reusable import name per format within a generated module. */

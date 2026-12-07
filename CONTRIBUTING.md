@@ -230,7 +230,8 @@ pnpm badge:coverage
 ## Conformance badges
 
 `@utilize/zod`, `@utilize/effect` and `@utilize/typescript` each show one badge
-per JSON Schema dialect: draft-04, draft-06, draft-07, 2019-09 and 2020-12.
+per JSON Schema dialect: draft-03, draft-04, draft-06, draft-07, 2019-09 and
+2020-12.
 The repository README also shows the same five badges for the pinned
 `json-schema-to-typescript` competitor. The value is the share of compatible
 JSON Schema Test Suite cases where every expected result matches, rounded down.

@@ -4,6 +4,7 @@
 [![npm weekly downloads](https://img.shields.io/npm/dw/@utilize/typescript)](https://www.npmjs.com/package/@utilize/typescript)
 [![Unit test coverage](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/coverage-typescript.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/CONTRIBUTING.md#coverage-badge)
 
+[![draft-03 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-typescript-draft-03.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/typescript/README.md#conformance)
 [![draft-04 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-typescript-draft-04.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/typescript/README.md#conformance)
 [![draft-06 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-typescript-draft-06.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/typescript/README.md#conformance)
 [![draft-07 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-typescript-draft-07.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/typescript/README.md#conformance)
@@ -133,7 +134,8 @@ inference described above.
 
 `--validate` checks each resolved document against the meta-schema of its
 dialect before generating; install `ajv` to use it (draft-04 schemas also
-need `ajv-draft-04`), or pass `--validator <module>` for another validator. See
+need `ajv-draft-04`, and Ajv has no draft-03 meta-schema), or pass
+`--validator <module>` for another validator. See
 [docs/dialects.md](../../docs/dialects.md#schema-validation).
 
 ## Output
@@ -188,6 +190,7 @@ The badges link here. Numbers for every measured dialect live in
 
 | Dialect  | Cases passing | Where the gaps are                                                                                                       |
 | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| draft-03 | 120 / 169     | [gaps](test/suite/knownGapCases.ts)                                                                                      |
 | draft-04 | 122 / 187     | [gaps](test/suite/knownGapCases.ts)                                                                                      |
 | draft-06 | 169 / 253     | [gaps](test/suite/knownGapCases.ts)                                                                                      |
 | draft-07 | 192 / 285     | [gaps](test/suite/knownGapCases.ts) · [reasons](test/suite/knownGaps.ts) · 81 type gaps (keywords a type cannot express) |
@@ -203,26 +206,27 @@ draft-07 also has the curated reasons in `knownGaps.ts`.
 
 [`json-schema-to-typescript`](https://github.com/bcherny/json-schema-to-typescript)
 16.0.0 runs through the same harness: the same pinned suite revision
-(`e2a68a1`), the same five dialects, the same case selection (`format-assertion`
+(`e2a68a1`), the same six dialects, the same case selection (`format-assertion`
 skipped), every instance emitted as a typed constant, and one `tsc --strict`
 run. A case passes only when no spec-valid instance is rejected and no
 spec-invalid instance is accepted.
 
-| Dialect  | `@utilize/typescript` | `json-schema-to-typescript` |
-| -------- | --------------------- | --------------------------- |
-| draft-04 | 122 / 187 (65%)       | 78 / 187 (41%)              |
-| draft-06 | 169 / 253 (66%)       | 108 / 253 (42%)             |
-| draft-07 | 192 / 285 (67%)       | 111 / 285 (38%)             |
-| 2019-09  | 243 / 396 (61%)       | 129 / 396 (32%)             |
-| 2020-12  | 237 / 409 (57%)       | 120 / 409 (29%)             |
-| **All**  | **963 / 1,530 (62%)** | **546 / 1,530 (35%)**       |
+| Dialect  | `@utilize/typescript`   | `json-schema-to-typescript` |
+| -------- | ----------------------- | --------------------------- |
+| draft-03 | 120 / 169 (71%)         | 145 / 169 (86%)             |
+| draft-04 | 122 / 187 (65%)         | 78 / 187 (41%)              |
+| draft-06 | 169 / 253 (66%)         | 108 / 253 (42%)             |
+| draft-07 | 192 / 285 (67%)         | 111 / 285 (38%)             |
+| 2019-09  | 243 / 396 (61%)         | 129 / 396 (32%)             |
+| 2020-12  | 237 / 409 (57%)         | 120 / 409 (29%)             |
+| **All**  | **1,083 / 1,699 (64%)** | **691 / 1,699 (41%)**       |
 
 This table uses the default `inference: 'spec'`. The opt-in
 `inference: 'pragmatic'` mode is not part of this measurement; it trades
 conformance for more useful untyped schemas.
 
-Across instances, 4,033 of 5,133 (78%) are classified correctly, against 2,808
-(54%). The difference is directional: 140 cases fail here because the output
+Across instances, 4,555 of 5,746 (79%) are classified correctly, against 3,379
+(59%). The difference is directional: 140 cases fail here because the output
 crashes, is invalid TypeScript or rejects a spec-valid instance, against 760 for
 json-schema-to-typescript. Both leave type gaps — invalid instances accepted,
 usually because a keyword has no type-level equivalent (427 here, 224 for the
@@ -263,7 +267,7 @@ Current baseline on suite commit `e2a68a1`:
 
 The numbers are recorded in `test/suite/baseline.ts` and the test fails when
 they change, so a regression cannot slip in and an improvement has to update the
-baseline on purpose. All five dialects are measured there; the badges at the top
+baseline on purpose. All six dialects are measured there; the badges at the top
 of this README show the conformant case rate per dialect. Every dialect is pinned
 case by case in `test/suite/knownGapCases.ts`; draft-07 also has the curated
 reasons in `test/suite/knownGaps.ts`.

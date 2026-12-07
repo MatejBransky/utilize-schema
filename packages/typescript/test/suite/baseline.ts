@@ -19,6 +19,14 @@
  * object to render `.github/badges/suite-typescript-<dialect>.svg`.
  */
 export const baseline = {
+	'draft-03': {
+		cases: 169,
+		passing: 120,
+		typeGaps: 39,
+		gaps: 10,
+		instances: 613,
+		passingInstances: 522,
+	},
 	'draft-04': {
 		cases: 187,
 		passing: 122,

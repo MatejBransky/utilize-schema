@@ -2,12 +2,13 @@
 import { remainingRuntimeFailures2019 } from '@utilize/test-utils/suite/remainingRuntimeFailures';
 
 export type KnownFailuresByDialect = Record<
-	'draft-04' | 'draft-06' | 'draft-07' | '2019-09' | '2020-12',
+	'draft-07' | 'draft-03' | 'draft-04' | 'draft-06' | '2019-09' | '2020-12',
 	string[]
 >;
 
 export const knownFailuresByDialect: KnownFailuresByDialect = {
 	'draft-07': [],
+	'draft-03': [],
 	'draft-04': [],
 	'draft-06': [],
 	'2019-09': [
