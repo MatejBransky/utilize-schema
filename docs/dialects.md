@@ -8,11 +8,12 @@ shapes.
 
 ## Supported dialects
 
-`draft-03`, `draft-04`, `draft-06`, `draft-07`, `2019-09` and `2020-12`.
+`draft-02`, `draft-03`, `draft-04`, `draft-06`, `draft-07`, `2019-09` and
+`2020-12`.
 
 The dialect is read per **resource**: the document root and every subschema
-that declares a non-fragment `$id` (`id` in draft-03 and draft-04) or its own
-`$schema`. An
+that declares a non-fragment `$id` (`id` in draft-02, draft-03 and draft-04) or
+its own `$schema`. An
 embedded resource without `$schema` inherits the dialect of its parent. A
 schema without `$schema` falls back to `draft-07` unless `fallbackDialect` says
 otherwise.
@@ -65,6 +66,23 @@ used for base URIs, `ip-address` maps to `ipv4`, `host-name` to the legacy
 hostname rules, `time` to `hh:mm:ss` without an offset, and `color` is the
 draft-03 CSS color format. Parse errors and warnings report the draft-03
 spellings, not the normalized ones.
+
+## Draft-02 spellings
+
+Draft-02 predates the official test suite, so it is covered by the repository's
+own tests instead of a baseline. It uses three keywords draft-03 replaced:
+
+| Draft-02                                            | Normalized to                                    |
+| --------------------------------------------------- | ------------------------------------------------ |
+| property without `optional: true`                   | the parent's `required` array (required default) |
+| `requires: "name"`                                  | `dependencies: { name: ["name"] }`               |
+| `requires: {schema}`                                | `dependencies: { name: schema }`                 |
+| `minimumCanEqual: false` / `maximumCanEqual: false` | numeric `exclusiveMinimum` / `exclusiveMaximum`  |
+| `divisibleBy`                                       | `multipleOf`                                     |
+
+The `extends`, `disallow`, `id` and schema-valued `type` spellings behave as in
+draft-03. Ajv has no draft-02 meta-schema, so `--validate` needs another
+validator for these documents.
 
 ## Keyword policy
 

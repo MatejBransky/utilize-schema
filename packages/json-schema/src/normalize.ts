@@ -92,7 +92,11 @@ class SchemaNormalizer {
 	}
 
 	private visitBoolean(inherited: ResolvedDialect, path: Path): void {
-		if (inherited.dialect.id === 'draft-03' || inherited.dialect.id === 'draft-04') {
+		if (
+			inherited.dialect.id === 'draft-02' ||
+			inherited.dialect.id === 'draft-03' ||
+			inherited.dialect.id === 'draft-04'
+		) {
 			this.report(
 				{
 					kind: 'invalid-keyword',
@@ -330,6 +334,10 @@ function normalizeNode(
 	dialect: Dialect,
 	source: DialectSource
 ): void {
+	if (dialect.id === 'draft-02') {
+		normalizeDraft02Keywords(node);
+	}
+
 	if (dialect.id === 'draft-03') {
 		normalizeDraft03Keywords(node);
 	}
@@ -423,8 +431,97 @@ function toUnknownArray(value: unknown): unknown[] {
 	return Array.isArray(value) ? value.map((entry: unknown) => entry) : [value];
 }
 
+/** Draft-02 keywords: `optional`, `requires` and `divisibleBy`. */
+function normalizeDraft02Keywords(node: Record<string, unknown>): void {
+	normalizeLegacyExtends(node);
+	normalizeLegacyDisallow(node);
+	normalizeLegacyTypeUnion(node);
+	normalizeLegacyPropertyKeywords(node);
+	normalizeLegacyCanEqualBounds(node);
+	normalizeLegacyDivisibleBy(node);
+
+	delete node.optional;
+	delete node.requires;
+}
+
 /**
- * Rewrites the draft-03 keywords whose newer shape the generators expect.
+ * Draft-02 marks a property optional with a boolean, so the parent collects the
+ * required names and the property dependencies from `requires`.
+ */
+function normalizeLegacyPropertyKeywords(node: Record<string, unknown>): void {
+	if (!isPlainObject(node.properties)) {
+		return;
+	}
+
+	const required = legacyRequiredNames(node);
+	const dependencies = legacyPropertyDependencies(node.properties);
+
+	if (required.length > 0) {
+		node.required = required;
+	}
+
+	if (dependencies !== undefined) {
+		const existing = isPlainObject(node.dependencies) ? node.dependencies : {};
+
+		node.dependencies = { ...existing, ...dependencies };
+	}
+}
+
+/** Property names draft-02 requires: every property without `optional: true`. */
+function legacyRequiredNames(node: Record<string, unknown>): string[] {
+	return collectRequiredNames(
+		node,
+		(property) => property.optional !== true,
+		(property) => {
+			delete property.optional;
+		}
+	);
+}
+
+/** The property dependencies draft-02 spells as `requires`. */
+function legacyPropertyDependencies(
+	properties: Record<string, unknown>
+): Record<string, unknown> | undefined {
+	const dependencies: Record<string, unknown> = {};
+	let found = false;
+
+	for (const [name, property] of Object.entries(properties)) {
+		if (!isPlainObject(property)) {
+			continue;
+		}
+
+		const requires = property.requires;
+
+		if (typeof requires === 'string') {
+			dependencies[name] = [requires];
+			found = true;
+		} else if (isPlainObject(requires)) {
+			dependencies[name] = requires;
+			found = true;
+		}
+
+		delete property.requires;
+	}
+
+	return found ? dependencies : undefined;
+}
+
+/** `minimumCanEqual: false` and `maximumCanEqual: false` make the bound exclusive. */
+function normalizeLegacyCanEqualBounds(node: Record<string, unknown>): void {
+	for (const [flag, bound, exclusive] of [
+		['minimumCanEqual', 'minimum', 'exclusiveMinimum'],
+		['maximumCanEqual', 'maximum', 'exclusiveMaximum'],
+	] as const) {
+		if (node[flag] === false && typeof node[bound] === 'number') {
+			node[exclusive] = node[bound];
+		}
+
+		delete node[flag];
+	}
+}
+
+/**
+ * Draft-03 keywords whose newer shape the generators expect.
  * Draft-03 spells several constraints differently: `divisibleBy` became
  * `multipleOf`, `extends` became `allOf`, `disallow` became `not`, and
  * `required` is a boolean on the property schema instead of an array on the
@@ -432,18 +529,23 @@ function toUnknownArray(value: unknown): unknown[] {
  */
 function normalizeDraft03Keywords(node: Record<string, unknown>): void {
 	hoistDraft03Required(node);
-	normalizeDraft03DivisibleBy(node);
-	normalizeDraft03Extends(node);
-	normalizeDraft03Disallow(node);
-	normalizeDraft03TypeUnion(node);
+	normalizeLegacyDivisibleBy(node);
+	normalizeLegacyExtends(node);
+	normalizeLegacyDisallow(node);
+	normalizeLegacyTypeUnion(node);
 	normalizeDraft03Dependencies(node);
 	// Draft-03 has the boolean `exclusiveMinimum` / `exclusiveMaximum` form.
 	normalizeDraft04ExclusiveBounds(node);
 }
 
 function hoistDraft03Required(node: Record<string, unknown>): void {
-	const required = draft03RequiredNames(node);
-	removeDraft03BooleanRequired(node);
+	const required = collectRequiredNames(
+		node,
+		(property) => property.required === true,
+		(property) => {
+			delete property.required;
+		}
+	);
 
 	if (required.length > 0) {
 		node.required = required;
@@ -453,8 +555,12 @@ function hoistDraft03Required(node: Record<string, unknown>): void {
 	}
 }
 
-/** The names draft-03 marks required, from the array form and the property flags. */
-function draft03RequiredNames(node: Record<string, unknown>): string[] {
+/** Names from the `required` array plus the property flag the dialect uses. */
+function collectRequiredNames(
+	node: Record<string, unknown>,
+	isRequired: (property: Record<string, unknown>) => boolean,
+	removeFlag: (property: Record<string, unknown>) => void
+): string[] {
 	const required = new Set<string>(
 		Array.isArray(node.required)
 			? node.required.filter((name): name is string => typeof name === 'string')
@@ -463,29 +569,22 @@ function draft03RequiredNames(node: Record<string, unknown>): string[] {
 
 	if (isPlainObject(node.properties)) {
 		for (const [name, property] of Object.entries(node.properties)) {
-			if (isPlainObject(property) && property.required === true) {
+			if (!isPlainObject(property)) {
+				continue;
+			}
+
+			if (isRequired(property)) {
 				required.add(name);
 			}
+
+			removeFlag(property);
 		}
 	}
 
 	return [...required];
 }
 
-/** Drops the boolean `required` that only draft-03 property schemas carry. */
-function removeDraft03BooleanRequired(node: Record<string, unknown>): void {
-	if (!isPlainObject(node.properties)) {
-		return;
-	}
-
-	for (const property of Object.values(node.properties)) {
-		if (isPlainObject(property) && typeof property.required === 'boolean') {
-			delete property.required;
-		}
-	}
-}
-
-function normalizeDraft03DivisibleBy(node: Record<string, unknown>): void {
+function normalizeLegacyDivisibleBy(node: Record<string, unknown>): void {
 	// `divisibleBy` was renamed `multipleOf` in draft-04.
 	if (typeof node.divisibleBy === 'number' && node.multipleOf === undefined) {
 		node.multipleOf = node.divisibleBy;
@@ -494,7 +593,7 @@ function normalizeDraft03DivisibleBy(node: Record<string, unknown>): void {
 	delete node.divisibleBy;
 }
 
-function normalizeDraft03Extends(node: Record<string, unknown>): void {
+function normalizeLegacyExtends(node: Record<string, unknown>): void {
 	const value: unknown = node.extends;
 
 	if (value === undefined) {
@@ -507,7 +606,7 @@ function normalizeDraft03Extends(node: Record<string, unknown>): void {
 	delete node.extends;
 }
 
-function normalizeDraft03Disallow(node: Record<string, unknown>): void {
+function normalizeLegacyDisallow(node: Record<string, unknown>): void {
 	if (node.disallow === undefined) {
 		return;
 	}
@@ -533,7 +632,7 @@ function normalizeDraft03Dependencies(node: Record<string, unknown>): void {
 	}
 }
 
-function normalizeDraft03TypeUnion(node: Record<string, unknown>): void {
+function normalizeLegacyTypeUnion(node: Record<string, unknown>): void {
 	const { type } = node;
 
 	if (!Array.isArray(type) && !isPlainObject(type)) {

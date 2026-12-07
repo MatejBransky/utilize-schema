@@ -19,7 +19,7 @@ file imports `zod`.
   topologically sorted, each with its `z.infer` type.
 - **Cycles handled.** Getters for object properties, typed `z.lazy()` where a
   getter cannot defer the reference.
-- **Six dialects.** draft-03, draft-04, draft-06, draft-07, 2019-09 and 2020-12;
+- **Seven dialects.** draft-02, draft-03, draft-04, draft-06, draft-07, 2019-09 and 2020-12;
   `$ref` siblings apply only where the dialect defines them.
 - **100% of the official draft-07 suite.** 304 of 304 cases; 96% line coverage.
 
@@ -269,13 +269,16 @@ defaults to stdout. Every generated file starts with a "do not edit" banner
 
 `--validate` checks each resolved document against the meta-schema of its
 dialect before generating; install `ajv` to use it (draft-04 schemas also
-need `ajv-draft-04`, and Ajv has no draft-03 meta-schema), or pass
+need `ajv-draft-04`, and Ajv has no draft-02 or draft-03 meta-schema), or pass
 `--validator <module>` for another validator. See
 [docs/dialects.md](../../docs/dialects.md#schema-validation).
 
 ## Conformance
 
-The official JSON Schema Test Suite is pinned and run for all six dialects. The
+The official JSON Schema Test Suite is pinned and run for all six dialects. Draft-02 predates the official suite, so it has no row; the unit tests cover its
+`optional`, `requires` and `minimumCanEqual` handling.
+
+The
 badges link here:
 
 | Dialect  | Cases passing | Where the gaps are                                |

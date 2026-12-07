@@ -226,3 +226,39 @@ describe('keywords outside the dialect', () => {
 		expect(Root.safeParse(['a', 1]).success).toBe(false);
 	});
 });
+
+describe('draft-02', () => {
+	const draft02 = 'http://json-schema.org/draft-02/schema#';
+
+	test('draft-02 requires adds a property dependency', async () => {
+		const town: JSONSchema & { requires: string; optional: boolean } = {
+			type: 'string',
+			requires: 'state',
+			optional: true,
+		};
+		const state: JSONSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToZod({
+			$schema: draft02,
+			type: 'object',
+			properties: { town, state },
+		});
+
+		expect(Root.safeParse({}).success).toBe(true);
+		expect(Root.safeParse({ town: 'x', state: 'y' }).success).toBe(true);
+		expect(Root.safeParse({ town: 'x' }).success).toBe(false);
+	});
+
+	test('draft-02 minimumCanEqual and divisibleBy', async () => {
+		const bounds: JSONSchema & { minimumCanEqual: boolean; divisibleBy: number } = {
+			type: 'number',
+			minimum: 5,
+			minimumCanEqual: false,
+			divisibleBy: 0.5,
+		};
+		const Root = await compileToZod({ $schema: draft02, ...bounds });
+
+		expect(Root.safeParse(5).success).toBe(false);
+		expect(Root.safeParse(5.5).success).toBe(true);
+		expect(Root.safeParse(5.25).success).toBe(false);
+	});
+});
