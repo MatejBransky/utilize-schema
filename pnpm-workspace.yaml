@@ -15,12 +15,12 @@ catalog:
   '@vitest/ui': 5.1.2
   ajv: 8.20.0
   ajv-draft-04: 1.0.0
-  effect: 4.1.7
-  fallow: 3.49.0
-  fallow-type-aware: 3.49.0
-  oxfmt: 0.80.0
-  oxlint: 1.95.0
-  tsdown: 0.23.7
+  effect: 4.2.0
+  fallow: 3.53.0
+  fallow-type-aware: 3.53.0
+  oxfmt: 0.81.0
+  oxlint: 1.96.0
+  tsdown: 0.23.8
   tsrs: 7.1.0-beta.tsrs5
   typescript: 7.0.2
   vitest: 5.1.2

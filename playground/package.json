@@ -22,10 +22,10 @@
 		"ajv-draft-04": "catalog:",
 		"buffer": "6.0.3",
 		"effect": "catalog:",
-		"es-module-lexer": "3.0.4",
+		"es-module-lexer": "3.0.5",
 		"monaco-editor": "0.58.0",
 		"path-browserify": "1.0.1",
-		"prettier": "3.10.1",
+		"prettier": "3.10.2",
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"zod": "catalog:"
@@ -37,9 +37,9 @@
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react-swc": "4.3.3",
 		"@vitest/browser-playwright": "5.1.2",
-		"playwright": "1.65.1",
+		"playwright": "1.65.2",
 		"typescript": "catalog:",
-		"vite": "8.4.0",
+		"vite": "8.4.1",
 		"vitest": "catalog:",
 		"vitest-browser-react": "2.3.0"
 	}
