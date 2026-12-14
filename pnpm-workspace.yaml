@@ -10,18 +10,18 @@ catalog:
   '@apidevtools/json-schema-ref-parser': 16.1.1
   '@cloudflare/oxlint-config': 0.2.0
   '@total-typescript/tsconfig': 1.0.4
-  '@types/node': 24.19.4
+  '@types/node': 24.19.5
   '@vitest/coverage-v8': 5.1.2
   '@vitest/ui': 5.1.2
   ajv: 8.20.0
   ajv-draft-04: 1.0.0
-  effect: 4.2.0
-  fallow: 3.53.0
-  fallow-type-aware: 3.53.0
-  oxfmt: 0.81.0
-  oxlint: 1.96.0
-  tsdown: 0.23.8
-  tsrs: 7.1.0-beta.tsrs9
+  effect: 4.2.1
+  fallow: 3.56.0
+  fallow-type-aware: 3.56.0
+  oxfmt: 0.82.0
+  oxlint: 1.97.0
+  tsdown: 0.23.10
+  tsrs: 7.1.0-rc.3
   typescript: 7.0.2
   vitest: 5.1.2
   zod: 4.6.7

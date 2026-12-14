@@ -66,13 +66,13 @@ export const MonacoEditor = forwardRef<MonacoEditorHandle, MonacoEditorProps>(fu
 	const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
 	const callbacks = useRef({ onChange, onCursorChange });
 
-	callbacks.current = { onChange, onCursorChange };
-
 	useEffect(() => {
+		callbacks.current = { onChange, onCursorChange };
+
 		if (loadEffectTypes) {
 			void preloadEffectTypes();
 		}
-	}, [loadEffectTypes]);
+	}, [loadEffectTypes, onChange, onCursorChange]);
 
 	useEffect(() => {
 		const host = hostRef.current;
