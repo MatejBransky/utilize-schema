@@ -37,9 +37,9 @@
 		"@types/react-dom": "19.3.0",
 		"@vitejs/plugin-react-swc": "4.3.3",
 		"@vitest/browser-playwright": "5.1.2",
-		"playwright": "1.65.2",
+		"playwright": "1.66.0",
 		"typescript": "catalog:",
-		"vite": "8.4.1",
+		"vite": "8.4.2",
 		"vitest": "catalog:",
 		"vitest-browser-react": "2.3.0"
 	}
