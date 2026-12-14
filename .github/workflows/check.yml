@@ -181,7 +181,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Audit introduced findings
-        uses: fallow-rs/fallow@b4b9ebb937498e1b0505466fb99ddb388750915b # v3.53.0
+        uses: fallow-rs/fallow@1b963786a9816c2ff87ad6caf9b43ee6d97fb9f2 # v3.56.0
         with:
           command: audit
           gate: new-only
@@ -236,7 +236,7 @@ jobs:
       # (`newly-reachable`). Neither implies the other, so both gates run; only
       # the second one uploads SARIF so code scanning gets one result set.
       - name: Gate new security candidates
-        uses: fallow-rs/fallow@b4b9ebb937498e1b0505466fb99ddb388750915b # v3.53.0
+        uses: fallow-rs/fallow@1b963786a9816c2ff87ad6caf9b43ee6d97fb9f2 # v3.56.0
         with:
           command: security
           security-gate: new
@@ -250,7 +250,7 @@ jobs:
       # the change adds, while this gate reports pre-existing lines that the same
       # annotations would duplicate.
       - name: Gate newly reachable security candidates
-        uses: fallow-rs/fallow@b4b9ebb937498e1b0505466fb99ddb388750915b # v3.53.0
+        uses: fallow-rs/fallow@1b963786a9816c2ff87ad6caf9b43ee6d97fb9f2 # v3.56.0
         with:
           command: security
           security-gate: newly-reachable
