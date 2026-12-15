@@ -17,6 +17,7 @@ export const DRAFT_7: Dialect = 7;
  * its own token above.
  */
 export const OTHER_DIALECTS = {
+	'draft-03': 3,
 	'draft-04': 4,
 	'draft-06': 6,
 	'2019-09': 2019,

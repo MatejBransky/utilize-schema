@@ -14,16 +14,17 @@ numbers as a description of what each project measures, not as a ranking.
 ## Runtime generators
 
 `@utilize/zod` and `@utilize/effect` generate runtime validators. Both pass every
-draft-04, draft-06 and draft-07 case in the pinned suite (`e2a68a1`):
+draft-03, draft-04, draft-06 and draft-07 case in the pinned suite (`e2a68a1`):
 
 | Dialect   |         Zod cases |      Effect cases |
 | --------- | ----------------: | ----------------: |
+| draft-03  |         179 / 179 |         179 / 179 |
 | draft-04  |         194 / 194 |         194 / 194 |
 | draft-06  |         263 / 263 |         263 / 263 |
 | draft-07  |         304 / 304 |         304 / 304 |
 | 2019-09   |         377 / 417 |         375 / 417 |
 | 2020-12   |         376 / 431 |         374 / 431 |
-| **Total** | **1,514 / 1,609** | **1,510 / 1,609** |
+| **Total** | **1,693 / 1,788** | **1,689 / 1,788** |
 
 Format cases run in the mode they are tagged for: `format-annotation` with
 `formatMode: 'annotate'`, `format-assertion` with `formatMode: 'assert'`. Cases
@@ -58,15 +59,16 @@ All numbers on this page use the default `inference: 'spec'`; the opt-in
 
 | Dialect  | `@utilize/typescript` cases | json-schema-to-typescript cases | `@utilize/typescript` instances | json-schema-to-typescript instances |
 | -------- | --------------------------- | ------------------------------- | ------------------------------- | ----------------------------------- |
+| draft-03 | 120 / 169 (71%)             | 145 / 169 (86%)                 | 522 / 613 (85%)                 | 571 / 613 (93%)                     |
 | draft-04 | 122 / 187 (65%)             | 78 / 187 (41%)                  | 542 / 672 (80%)                 | 399 / 672 (59%)                     |
 | draft-06 | 169 / 253 (66%)             | 108 / 253 (42%)                 | 712 / 878 (81%)                 | 521 / 878 (59%)                     |
 | draft-07 | 192 / 285 (67%)             | 111 / 285 (38%)                 | 795 / 972 (81%)                 | 546 / 972 (56%)                     |
 | 2019-09  | 243 / 396 (61%)             | 129 / 396 (32%)                 | 988 / 1,292 (76%)               | 683 / 1,292 (52%)                   |
 | 2020-12  | 237 / 409 (57%)             | 120 / 409 (29%)                 | 996 / 1,319 (75%)               | 659 / 1,319 (49%)                   |
 
-Across the five dialects, `@utilize/typescript` passes 963 of 1,530 cases (62%)
-and json-schema-to-typescript 546 (35%); across instances the numbers are 4,033
-of 5,133 (78%) and 2,808 (54%). The case counts match because both runners
+Across the six dialects, `@utilize/typescript` passes 1,083 of 1,699 cases (64%)
+and json-schema-to-typescript 691 (41%); across instances the numbers are 4,555
+of 5,746 (79%) and 3,379 (59%). The case counts match because both runners
 select exactly the same cases. The difference is in how each generator spends
 its failures:
 

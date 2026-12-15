@@ -794,6 +794,30 @@ export function formatHostnameLegacy(value: string): boolean {
 	return isHost(value, false, false);
 }
 
+/** CSS color keywords, as draft-03's `color` format accepts them. */
+const cssColorNames = new Set(
+	String.raw`aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen`.split(
+		/\s+/u
+	)
+);
+
+const hexColorPattern = new RegExp(String.raw`^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})${exactEnd}`, 'u');
+
+/** Draft-03 `color`: a CSS color keyword or a three or six digit hex code. */
+export function formatColor(value: string): boolean {
+	return hexColorPattern.test(value) || cssColorNames.has(value.toLowerCase());
+}
+
+const legacyTimePattern = new RegExp(
+	String.raw`^(?:[01]\d|2[0-3]):[0-5]\d:(?:[0-5]\d|60)${exactEnd}`,
+	'u'
+);
+
+/** Draft-03 `time`: `hh:mm:ss` without an offset. */
+export function formatTimeLegacy(value: string): boolean {
+	return legacyTimePattern.test(value);
+}
+
 export function formatIdnHostname(value: string): boolean {
 	return isHost(value, true, true);
 }
@@ -846,4 +870,6 @@ export const formats = {
 	cidrv4: formatCidrv4,
 	cidrv6: formatCidrv6,
 	regex: formatRegex,
+	color: formatColor,
+	'time-legacy': formatTimeLegacy,
 } satisfies Record<string, FormatValidator>;

@@ -1,5 +1,5 @@
 import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
-import { hasFormatValidator } from '@utilize/json-schema';
+import { hasFormatValidator, validationFormatName } from '@utilize/json-schema';
 
 import { createGenerator } from './createGenerator';
 import type { GeneratorContext } from './types';
@@ -57,11 +57,7 @@ function resolveFormat(format: string, context: GeneratorContext) {
 }
 
 function formatExpression(format: string, context: GeneratorContext) {
-	const validationFormat =
-		format === 'hostname' &&
-		(context.dialect.id === 'draft-04' || context.dialect.id === 'draft-06')
-			? 'hostname-legacy'
-			: format;
+	const validationFormat = validationFormatName(format, context.dialect.id);
 	const method = ownValue(formatToZodMethod, validationFormat);
 
 	if (method) {

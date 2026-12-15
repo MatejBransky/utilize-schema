@@ -4,6 +4,7 @@
 [![npm weekly downloads](https://img.shields.io/npm/dw/@utilize/effect)](https://www.npmjs.com/package/@utilize/effect)
 [![Unit test coverage](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/coverage-effect.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/CONTRIBUTING.md#coverage-badge)
 
+[![draft-03 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-effect-draft-03.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/effect/README.md#conformance)
 [![draft-04 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-effect-draft-04.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/effect/README.md#conformance)
 [![draft-06 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-effect-draft-06.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/effect/README.md#conformance)
 [![draft-07 conformance](https://raw.githubusercontent.com/MatejBransky/utilize-schema/main/.github/badges/suite-effect-draft-07.svg)](https://github.com/MatejBransky/utilize-schema/blob/main/packages/effect/README.md#conformance)
@@ -18,7 +19,7 @@ dependency ordering and imports `effect`.
   `$defs` and `definitions` entry.
 - **Mapped or rejected, never ignored.** Unsupported constructs fail with
   `UnsupportedEffectSchemaFeatureError` instead of disappearing.
-- **Five dialects.** draft-04, draft-06, draft-07, 2019-09 and 2020-12.
+- **Six dialects.** draft-03, draft-04, draft-06, draft-07, 2019-09 and 2020-12.
 - **100% of the official draft-07 suite.** 304 of 304 cases; 95% line coverage.
 
 ```json
@@ -132,7 +133,8 @@ defaults to stdout. Every generated file starts with a "do not edit" banner
 
 `--validate` checks each resolved document against the meta-schema of its
 dialect before generating; install `ajv` to use it (draft-04 schemas also
-need `ajv-draft-04`), or pass `--validator <module>` for another validator. See
+need `ajv-draft-04`, and Ajv has no draft-03 meta-schema), or pass
+`--validator <module>` for another validator. See
 [docs/dialects.md](../../docs/dialects.md#schema-validation).
 
 ## Output
@@ -214,11 +216,12 @@ because a target that emits only types has no schema variable to name.
 
 ## Conformance
 
-The official JSON Schema Test Suite is pinned and run for all five dialects. The
+The official JSON Schema Test Suite is pinned and run for all six dialects. The
 badges link here:
 
 | Dialect  | Cases passing | Where the gaps are                                |
 | -------- | ------------- | ------------------------------------------------- |
+| draft-03 | 179 / 179     | —                                                 |
 | draft-04 | 194 / 194     | —                                                 |
 | draft-06 | 263 / 263     | —                                                 |
 | draft-07 | 304 / 304     | —                                                 |
@@ -240,12 +243,12 @@ pnpm test:suite    # official JSON Schema Test Suite (all dialects)
 
 The generator is checked against the official
 [JSON Schema Test Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite).
-All five dialects are measured: draft-04, draft-06, draft-07, 2019-09 and
-2020-12. Every dialect is pinned case by case in `knownFailuresByDialect.ts`.
+All six dialects are measured: draft-03, draft-04, draft-06, draft-07, 2019-09
+and 2020-12. Every dialect is pinned case by case in `knownFailuresByDialect.ts`.
 `test/suite/baseline.ts` records the counts the badges render.
 
-Today it passes **1,510 of 1,609 cases** across the five dialects, including every
-draft-04, draft-06 and draft-07 case. Format cases run in the mode they are tagged
+Today it passes **1,689 of 1,788 cases** across the six dialects, including every
+draft-03, draft-04, draft-06 and draft-07 case. Format cases run in the mode they are tagged
 for, so both the annotation and the assertion cases are measured; cases that need
 external schemas are served from `externalSchemas`. The remaining 2019-09 and
 2020-12 gaps are dynamic/recursive references, full `unevaluated*` annotation

@@ -14,7 +14,7 @@ TypeScript can express.
 ## How the comparison is measured
 
 Both generators run the official [JSON Schema Test Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)
-at the same pinned revision (`e2a68a1`), on the same five dialects, with the same
+at the same pinned revision (`e2a68a1`), on the same six dialects, with the same
 case selection (`format-assertion` cases are skipped). Each suite instance is
 emitted as a typed constant next to the generated declarations, and one
 `tsc --strict` run decides acceptance.
@@ -211,7 +211,8 @@ The comparison is not one-sided. The pinned release does more in several places:
 - **`tsType`**, a schema extension for a custom TypeScript type. The Utilize API
   has `customSchemaResolver` for the same use case.
 - **Draft-03 `required: true`** on a property, which predates the draft-04
-  `required` array.
+  `required` array; the Utilize generator normalizes it like every other
+  draft-03 spelling.
 
 ## What accounts for the gap
 
