@@ -137,6 +137,14 @@ await compile({
   `zod` must then be installed where the generated code runs, as usual. The
   specifier is written into every file unchanged, so a relative path only
   works for files in one directory; prefer a package name or path alias.
+- `protoKeys` — whether `additionalProperties` and `patternProperties` check an
+  own `__proto__` key of the input. Zod skips that key when it parses a record
+  or an object and leaves it out of the parsed value, so it can never reach
+  your code. `'ignore'` (default) leaves it to Zod, and a record stays
+  `z.record(z.string(), …)`. `'validate'` checks the raw input first, as JSON
+  Schema expects: each record and `.catchall()` is then wrapped in
+  `z.any().superRefine(…).pipe(…)`, which adds about 20 lines and makes its
+  input type `any`. See [`__proto__` properties](#__proto__-properties).
 - `format(code)` — optional synchronous or asynchronous formatter (for example
   Prettier) applied to the generated code before the banner is prepended. Pass
   `false` or omit it to keep the generator output as-is.
@@ -195,12 +203,14 @@ value, such as `anyOf: [X, {}]`, is left out: it never rejects a value, so
 
 ### `__proto__` properties
 
-A `__proto__` property in your schema is validated as an own property of the
-input: `required` and its value schema are enforced, also for `const` and `enum`
-values and for `additionalProperties`. The parsed output does not contain it,
-because Zod drops `__proto__` from parsed objects and records on purpose. Do
-not read a `__proto__` value from the result of `.parse()`; read it from the
-input you passed in.
+A `__proto__` property that your schema names is validated as an own property
+of the input: `required` and its value schema in `properties` are enforced,
+also for `const` and `enum` values. A `__proto__` key that only
+`additionalProperties` or `patternProperties` cover is checked only with
+`protoKeys: 'validate'`; by default Zod skips it. The parsed output never
+contains it, because Zod drops `__proto__` from parsed objects and records on
+purpose. Do not read a `__proto__` value from the result of `.parse()`; read it
+from the input you passed in.
 
 ## Naming
 
@@ -266,8 +276,10 @@ cat schema.yaml | utilize-zod > schema.generated.ts
 Input can be a file, a directory or a glob; JSON and YAML are supported. Output
 defaults to stdout. Every generated file starts with a "do not edit" banner
 (`--no-banner` omits it). Pass `--readonly` to map `readOnly: true` to
-`.readonly()`, and `--runtime-import @utilize/zod/runtime` to import the
-`oneOf` helper instead of declaring it in every file.
+`.readonly()`, `--runtime-import @utilize/zod/runtime` to import the
+`oneOf` helper instead of declaring it in every file, and
+`--proto-keys validate` to check an own `__proto__` key against
+`additionalProperties` and `patternProperties`.
 
 `--validate` checks each resolved document against the meta-schema of its
 dialect before generating; install `ajv` to use it (draft-04 schemas also
