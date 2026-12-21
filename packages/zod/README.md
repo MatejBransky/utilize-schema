@@ -385,8 +385,8 @@ badges link here:
 | draft-04 | 194 / 194     | —                                                 |
 | draft-06 | 263 / 263     | —                                                 |
 | draft-07 | 304 / 304     | —                                                 |
-| 2019-09  | 377 / 417     | [case list](test/suite/knownFailuresByDialect.ts) |
-| 2020-12  | 376 / 431     | [case list](test/suite/knownFailuresByDialect.ts) |
+| 2019-09  | 375 / 417     | [case list](test/suite/knownFailuresByDialect.ts) |
+| 2020-12  | 374 / 431     | [case list](test/suite/knownFailuresByDialect.ts) |
 
 Which keywords are implemented, and which are only kept as annotations, is in
 [docs/keywords.md](../../docs/keywords.md#runtime-generators). Every dialect is
@@ -411,7 +411,7 @@ All six dialects are measured: draft-03, draft-04, draft-06, draft-07, 2019-09
 and 2020-12. Every dialect is pinned case by case in `knownFailuresByDialect.ts`.
 `test/suite/baseline.ts` records the counts the badges render.
 
-Today it passes **1,693 of 1,788 cases** across the six dialects, including every
+Today it passes **1,689 of 1,788 cases** across the six dialects, including every
 draft-03, draft-04, draft-06 and draft-07 case. Format cases run in the mode they are tagged
 for, so both the annotation and the assertion cases are measured. The remaining
 2019-09 and 2020-12 gaps are dynamic/recursive references, full `unevaluated*`
