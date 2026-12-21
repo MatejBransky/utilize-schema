@@ -86,14 +86,17 @@ default (`bannerComment: false` to omit it). `compileFile()` and
 
 The banner holds no linter directive, because how generated code is linted is
 up to your project: ignore the generated files in your linter config, or pass
-your own `bannerComment`, which replaces the default one. To keep the
-`/* eslint-disable */` that earlier versions wrote:
+your own `bannerComment`, which replaces the default one. To write the banner
+of earlier versions, `/* eslint-disable */` included, put the directive in
+front of `DEFAULT_BANNER`:
 
 ```ts
+import { compile, DEFAULT_BANNER } from '@utilize/effect';
+
 await compile({
   input: 'schema.json',
-  output: 'schema.gen.ts',
-  bannerComment: '/* eslint-disable */\n/* Generated, do not edit. */\n\n',
+  output: 'schema.generated.ts',
+  bannerComment: `/* eslint-disable */\n${DEFAULT_BANNER}`,
 });
 ```
 

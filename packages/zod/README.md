@@ -179,13 +179,16 @@ Written files start with a comment that names the generator and asks not to
 edit the file by hand. It holds no linter directive, because how generated code
 is linted is up to your project: ignore the generated files in your linter
 config, or pass your own `bannerComment`, which replaces the default one. To
-keep the `/* eslint-disable */` that earlier versions wrote:
+write the banner of earlier versions, `/* eslint-disable */` included, put the
+directive in front of `DEFAULT_BANNER`:
 
 ```ts
+import { compile, DEFAULT_BANNER } from '@utilize/zod';
+
 await compile({
   input: 'schema.json',
-  output: 'schema.gen.ts',
-  bannerComment: '/* eslint-disable */\n/* Generated, do not edit. */\n\n',
+  output: 'schema.generated.ts',
+  bannerComment: `/* eslint-disable */\n${DEFAULT_BANNER}`,
 });
 ```
 
