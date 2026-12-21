@@ -39,8 +39,11 @@ export interface ValueTypeContext {
 	aliasFor(schema: ParsedJSONSchemaObject): string | undefined;
 	/** The standalone schema an inline subschema is an identical copy of, if any. */
 	declarationOf?(schema: ParsedJSONSchemaObject): ParsedJSONSchemaObject | undefined;
-	/** The exported type alias of a schema, for schemas outside of a cycle. */
-	typeNameFor(schema: ParsedJSONSchemaObject): string;
+	/**
+	 * The type of a declared schema outside of a cycle: its exported type alias,
+	 * or `z.infer` of a declaration that has none.
+	 */
+	typeFor(schema: ParsedJSONSchemaObject): string;
 	/** Mirror `readOnlyKeyword` in the value types. */
 	readOnlyKeyword?: boolean;
 	/** Nodes it replaces hold caller code of an unknown type, so they render as `unknown`. */
@@ -87,7 +90,7 @@ function renderType(node: ParsedJSONSchemaObject, context: ValueTypeContext): st
 	const declaration = context.declarationOf?.(node);
 
 	if (declaration) {
-		return context.aliasFor(declaration) ?? context.typeNameFor(declaration);
+		return context.aliasFor(declaration) ?? context.typeFor(declaration);
 	}
 
 	return renderNormalizedType(node, context);
@@ -304,7 +307,7 @@ function renderReferenceType(
 		return reference ? 'unknown' : 'never';
 	}
 
-	const referenceType = context.aliasFor(reference) ?? context.typeNameFor(reference);
+	const referenceType = context.aliasFor(reference) ?? context.typeFor(reference);
 	const siblings = dialect.refSiblings === 'apply' ? refSiblingConstraints(schema) : undefined;
 
 	if (siblings) {

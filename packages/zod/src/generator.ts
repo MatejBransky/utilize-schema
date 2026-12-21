@@ -85,9 +85,12 @@ export function generate(root: ParsedJSONSchema, options: GenerateOptions = {}):
 		.reverse();
 
 	const hoistedSet = new Set(hoisted);
+	// A hoisted declaration is named after the first place it appears, so its
+	// name is an internal detail that must not become part of the module's API.
+	const isExported = (schema: ParsedJSONSchemaObject) => !hoistedSet.has(schema);
 	const { names, typeNames } = nameDeclarations(
 		[...sorted, ...standaloneSchemas.filter((schema) => !sorted.includes(schema))].filter(
-			(schema) => !hoistedSet.has(schema)
+			isExported
 		),
 		hoisted,
 		options
@@ -104,6 +107,12 @@ export function generate(root: ParsedJSONSchema, options: GenerateOptions = {}):
 		}
 
 		return declarationNames;
+	}
+
+	function typeOf(schema: ParsedJSONSchemaObject): string {
+		const { schema: schemaName, type } = namesOf(schema);
+
+		return isExported(schema) ? type : ts`z.infer<typeof ${schemaName}>`;
 	}
 
 	const context: GeneratorContext = {
@@ -135,7 +144,7 @@ export function generate(root: ParsedJSONSchema, options: GenerateOptions = {}):
 
 			return alias;
 		},
-		typeNameFor: (schema) => namesOf(schema).type,
+		typeFor: typeOf,
 		declarationOf: (schema) => copies.get(schema),
 		readOnlyKeyword: options.readOnlyKeyword,
 	};
@@ -149,17 +158,22 @@ export function generate(root: ParsedJSONSchema, options: GenerateOptions = {}):
 		const { schema: schemaName, type: typeName } = namesOf(schema);
 		const alias = valueTypeContext.aliasFor(schema);
 		const zodExpression = generateSchema(schema, context);
+		const declare = isExported(schema) ? 'export const' : 'const';
 
 		if (alias) {
 			code.push(
 				renderValueTypeDeclaration(alias, schema, valueTypeContext),
-				ts`export const ${schemaName}: z.ZodType<${alias}> = ${zodExpression};`
+				ts`${declare} ${schemaName}: z.ZodType<${alias}> = ${zodExpression};`
 			);
 		} else {
-			code.push(ts`export const ${schemaName} = ${zodExpression};`);
+			code.push(ts`${declare} ${schemaName} = ${zodExpression};`);
 		}
 
-		code.push(ts`export type ${typeName} = z.infer<typeof ${schemaName}>;`, NEWLINE);
+		if (isExported(schema)) {
+			code.push(ts`export type ${typeName} = z.infer<typeof ${schemaName}>;`);
+		}
+
+		code.push(NEWLINE);
 	}
 
 	const importIndex = importIndexFor(options);

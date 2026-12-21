@@ -372,8 +372,7 @@ describe('an inline subschema repeated without a named schema', () => {
 				properties: { start: structuredClone(point), end: structuredClone(point) },
 			})
 		).toMatchCode(ts`
-			export const Start = z.object({ x: z.number(), y: z.number() });
-			export type Start = z.infer<typeof Start>;
+			const Start = z.object({ x: z.number(), y: z.number() });
 
 			export const Root = z.object({ start: Start.optional(), end: Start.optional() });
 			export type Root = z.infer<typeof Root>;
@@ -402,8 +401,7 @@ describe('an inline subschema repeated without a named schema', () => {
 				},
 			})
 		).toMatchCode(ts`
-			export const Position = z.object({ x: z.number(), y: z.number() });
-			export type Position = z.infer<typeof Position>;
+			const Position = z.object({ x: z.number(), y: z.number() });
 
 			export const B = z.object({ location: Position.optional() });
 			export type B = z.infer<typeof B>;
@@ -423,7 +421,7 @@ describe('an inline subschema repeated without a named schema', () => {
 			properties: { start: titled, end: structuredClone(titled) },
 		});
 
-		expect(code).toContain('export const Point = z');
+		expect(code).toContain('const Point = z');
 		expect(code).toContain('start: Point.optional(), end: Point.optional()');
 	});
 
@@ -436,7 +434,7 @@ describe('an inline subschema repeated without a named schema', () => {
 			},
 		});
 
-		expect(code).toContain('export const TagsItem = z.object({ x: z.number(), y: z.number() });');
+		expect(code).toContain('const TagsItem = z.object({ x: z.number(), y: z.number() });');
 		expect(code).toContain('tags: z.array(TagsItem).optional()');
 		expect(code).toContain('z.record(z.string(), TagsItem)');
 	});
@@ -456,8 +454,7 @@ describe('an inline subschema repeated without a named schema', () => {
 			export const Start = z.string();
 			export type Start = z.infer<typeof Start>;
 
-			export const Start1 = z.object({ x: z.number(), y: z.number() });
-			export type Start1 = z.infer<typeof Start1>;
+			const Start1 = z.object({ x: z.number(), y: z.number() });
 
 			export const Root = z.object({
 				start: Start1.optional(),
@@ -468,18 +465,116 @@ describe('an inline subschema repeated without a named schema', () => {
 		`);
 	});
 
-	test('passes the hoisted name through schemaName and typeName', async () => {
-		const code = await generateCode(
-			{
-				type: 'object',
-				properties: { start: structuredClone(point), end: structuredClone(point) },
-			},
-			{ schemaName: (name) => `${name}Schema`, typeName: (name) => `${name}Type` }
-		);
+	test('passes the hoisted name through schemaName', async () => {
+		await expect(
+			generateCode(
+				{
+					type: 'object',
+					properties: { start: structuredClone(point), end: structuredClone(point) },
+				},
+				{ schemaName: (name) => `${name}Schema`, typeName: (name) => `${name}Type` }
+			)
+		).toMatchCode(ts`
+			const StartSchema = z.object({ x: z.number(), y: z.number() });
 
-		expect(code).toContain('export const StartSchema = z.object(');
-		expect(code).toContain('export type StartType = z.infer<typeof StartSchema>;');
-		expect(code).toContain('start: StartSchema.optional(), end: StartSchema.optional()');
+			export const RootSchema = z.object({
+				start: StartSchema.optional(),
+				end: StartSchema.optional(),
+			});
+			export type RootType = z.infer<typeof RootSchema>;
+		`);
+	});
+
+	test('is declared in the module only, without an export or a type', async () => {
+		const range: JSONSchema = {
+			type: 'array',
+			items: { type: 'number' },
+			minItems: 2,
+			maxItems: 2,
+		};
+
+		await expect(
+			generateCode({
+				type: 'object',
+				properties: { filter: { $ref: '#/definitions/BboxFilter' } },
+				definitions: {
+					BboxFilter: {
+						type: 'object',
+						properties: {
+							easting_range: structuredClone(range),
+							northing_range: structuredClone(range),
+						},
+						required: ['easting_range', 'northing_range'],
+					},
+				},
+			})
+		).toMatchCode(ts`
+			const EastingRange = z.array(z.number()).min(2).max(2);
+
+			export const BboxFilter = z.object({
+				easting_range: EastingRange,
+				northing_range: EastingRange,
+			});
+			export type BboxFilter = z.infer<typeof BboxFilter>;
+
+			export const Root = z.object({ filter: BboxFilter.optional() });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('is referred to by its inferred type in the value type of a recursive schema', async () => {
+		await expect(
+			generateCode({
+				type: 'object',
+				properties: {
+					start: structuredClone(point),
+					end: structuredClone(point),
+					next: { $ref: '#' },
+				},
+			})
+		).toMatchCode(ts`
+			const Start = z.object({ x: z.number(), y: z.number() });
+
+			type RootValue = {
+				start?: z.infer<typeof Start>;
+				end?: z.infer<typeof Start>;
+				next?: RootValue;
+			};
+			export const Root: z.ZodType<RootValue> = z.object({
+				start: Start.optional(),
+				end: Start.optional(),
+				get next() {
+					return Root.optional();
+				},
+			});
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('keeps a hoisted recursive schema and its value type local', async () => {
+		await expect(
+			generateCode({
+				type: 'object',
+				properties: {
+					left: { type: 'array', items: { $ref: '#' } },
+					right: { type: 'array', items: { $ref: '#' } },
+				},
+			})
+		).toMatchCode(ts`
+			type RootValue = { left?: LeftValue; right?: LeftValue };
+			export const Root: z.ZodType<RootValue> = z.object({
+				get left() {
+					return Left.optional();
+				},
+				get right() {
+					return Left.optional();
+				},
+			});
+			export type Root = z.infer<typeof Root>;
+
+			type LeftValue = RootValue[];
+			const Left: z.ZodType<LeftValue> = z.array(Root);
+		`);
 	});
 
 	test('declares only the outer schema when the inner one repeats only inside it', async () => {
@@ -494,11 +589,9 @@ describe('an inline subschema repeated without a named schema', () => {
 				properties: { first: structuredClone(line), second: structuredClone(line) },
 			})
 		).toMatchCode(ts`
-			export const From = z.object({ x: z.number(), y: z.number() });
-			export type From = z.infer<typeof From>;
+			const From = z.object({ x: z.number(), y: z.number() });
 
-			export const First = z.object({ from: From.optional(), to: From.optional() });
-			export type First = z.infer<typeof First>;
+			const First = z.object({ from: From.optional(), to: From.optional() });
 
 			export const Root = z.object({ first: First.optional(), second: First.optional() });
 			export type Root = z.infer<typeof Root>;
@@ -518,11 +611,9 @@ describe('an inline subschema repeated without a named schema', () => {
 				},
 			})
 		).toMatchCode(ts`
-			export const From = z.object({ x: z.number(), y: z.number() });
-			export type From = z.infer<typeof From>;
+			const From = z.object({ x: z.number(), y: z.number() });
 
-			export const First = z.object({ from: From.optional() });
-			export type First = z.infer<typeof First>;
+			const First = z.object({ from: From.optional() });
 
 			export const Root = z.object({
 				first: First.optional(),
@@ -559,7 +650,7 @@ describe('an inline subschema repeated without a named schema', () => {
 			}
 		);
 
-		expect(code).not.toContain('export const Start');
+		expect(code).not.toContain('const Start');
 		expect(code).toContain("x: z.literal('custom')");
 	});
 
@@ -649,5 +740,134 @@ describe('an inline subschema repeated without a named schema', () => {
 
 		expect(Root.safeParse([{ a: [[]] }, { b: [] }]).success).toBe(true);
 		expect(Root.safeParse([{ a: [[1]] }]).success).toBe(false);
+	});
+});
+
+const shapeType = (description: string): JSONSchema => ({
+	description,
+	allOf: [{ $ref: '#/definitions/ShapeType' }],
+});
+
+const withShapeType = (description: string): JSONSchema => ({
+	type: 'object',
+	properties: { shapeType: shapeType(description) },
+	required: ['shapeType'],
+});
+
+describe('a repeated $ref wrapped in allOf to keep its annotations', () => {
+	test('refers to the schema with its annotations wherever it appears', async () => {
+		await expect(
+			generateCode({
+				type: 'object',
+				properties: {
+					service: { $ref: '#/definitions/Service' },
+					element: { $ref: '#/definitions/Element' },
+					scale: { $ref: '#/definitions/Scale' },
+					feature: { $ref: '#/definitions/Feature' },
+				},
+				definitions: {
+					ShapeType: { type: 'string', enum: ['any', 'point', 'line'] },
+					Service: withShapeType('Always holds any'),
+					Element: withShapeType('Always holds any'),
+					Scale: withShapeType('The shape of the scale'),
+					Feature: withShapeType('The shape of the scale'),
+				},
+			})
+		).toMatchCode(ts`
+			export const ShapeType = z.enum(['any', 'point', 'line']);
+			export type ShapeType = z.infer<typeof ShapeType>;
+
+			export const Feature = z.object({
+				shapeType: ShapeType.meta({ description: 'The shape of the scale' }),
+			});
+			export type Feature = z.infer<typeof Feature>;
+
+			export const Scale = z.object({
+				shapeType: ShapeType.meta({ description: 'The shape of the scale' }),
+			});
+			export type Scale = z.infer<typeof Scale>;
+
+			export const Element = z.object({
+				shapeType: ShapeType.meta({ description: 'Always holds any' }),
+			});
+			export type Element = z.infer<typeof Element>;
+
+			export const Service = z.object({
+				shapeType: ShapeType.meta({ description: 'Always holds any' }),
+			});
+			export type Service = z.infer<typeof Service>;
+
+			export const Root = z.object({
+				service: Service.optional(),
+				element: Element.optional(),
+				scale: Scale.optional(),
+				feature: Feature.optional(),
+			});
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test.each<[string, JSONSchema]>([
+		[
+			'a title and examples',
+			{ title: 'Shape', examples: ['any'], allOf: [{ $ref: '#/definitions/ShapeType' }] },
+		],
+		['a default', { default: 'any', allOf: [{ $ref: '#/definitions/ShapeType' }] }],
+		['an annotated $ref', { allOf: [{ $ref: '#/definitions/ShapeType', description: 'A shape' }] }],
+	])('declares nothing for a wrapper with %s', async (_, wrapper) => {
+		const code = await generateCode({
+			type: 'object',
+			properties: { a: structuredClone(wrapper), b: structuredClone(wrapper) },
+			definitions: { ShapeType: { type: 'string', enum: ['any', 'point', 'line'] } },
+		});
+
+		expect(code).not.toMatch(/^const /m);
+		expect(code).toMatch(/a: ShapeType\b/);
+		expect(code).toMatch(/b: ShapeType\b/);
+	});
+
+	test.each<[string, JSONSchema]>([
+		['two references', { allOf: [{ $ref: '#/definitions/A' }, { $ref: '#/definitions/B' }] }],
+		['a constraint next to it', { allOf: [{ $ref: '#/definitions/A' }], minProperties: 1 }],
+	])('still declares a repeated allOf with %s', async (_, schema) => {
+		const code = await generateCode({
+			type: 'object',
+			properties: { first: structuredClone(schema), second: structuredClone(schema) },
+			definitions: {
+				A: { type: 'object', properties: { a: { type: 'string' } } },
+				B: { type: 'object', properties: { b: { type: 'string' } } },
+			},
+		});
+
+		expect(code).toMatch(/^const First = /m);
+		expect(code).toContain('first: First.optional(), second: First.optional()');
+	});
+
+	test('still declares it when the dialect applies a constraint next to the $ref', async () => {
+		const wrapper: JSONSchema = {
+			description: 'A short name',
+			allOf: [{ $ref: '#/$defs/Name', maxLength: 8 }],
+		};
+
+		const code = await generateCode({
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			type: 'object',
+			properties: { first: structuredClone(wrapper), second: structuredClone(wrapper) },
+			$defs: { Name: { type: 'string' } },
+		});
+
+		expect(code).toMatch(/^const First = /m);
+		expect(code).toContain('first: First.optional(), second: First.optional()');
+	});
+
+	test('validates every place it appears', async () => {
+		const Root = await compileToZod({
+			type: 'object',
+			properties: { a: shapeType('First'), b: shapeType('Second') },
+			definitions: { ShapeType: { type: 'string', enum: ['any', 'point', 'line'] } },
+		});
+
+		expect(Root.safeParse({ a: 'point', b: 'line' }).success).toBe(true);
+		expect(Root.safeParse({ a: 'point', b: 'circle' }).success).toBe(false);
 	});
 });
