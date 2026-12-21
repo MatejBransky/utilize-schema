@@ -59,7 +59,7 @@ regression fails the suite instead of drifting silently.
 | `minContains` / `maxContains`                | ✅  | ✅            | Counted with `contains` in 2019-09 and newer                                          |
 | `dependencies`                               | ✅  | ✅            | Also covers `dependentRequired` and `dependentSchemas`                                |
 | `allOf`                                      | ✅  | ✅            | Zod intersects any schemas; Effect merges object/scalar/array parts, filters the rest |
-| `anyOf`                                      | ✅  | ✅            | Zod emits a discriminated union for objects with a distinct `const` tag               |
+| `anyOf`                                      | ✅  | ✅            | Zod emits a discriminated union for objects with distinct `const`/`enum` tags         |
 | `oneOf`                                      | ✅  | ✅            | Zod requires exactly one match; Effect uses the exclusive union mode                  |
 | `not`                                        | ✅  | ✅            | Supported                                                                             |
 | `if` / `then` / `else`                       | ✅  | ✅            | Supported                                                                             |
