@@ -245,7 +245,7 @@ async function resolveDocuments(
 }
 
 /**
- * `$RefParser` follows `$id` but not the `id` of draft-02 to draft-04. Expose
+ * `$RefParser` follows `$id` but not the `id` of draft-01 to draft-04. Expose
  * the same base URI under `$id` while it resolves external documents, then
  * remove only the aliases we added before normalization and linking.
  */
@@ -279,7 +279,12 @@ function addLegacyIdAliases(
 }
 
 /** Dialects whose identifier keyword is `id`, which `$RefParser` does not follow. */
-const LEGACY_ID_DIALECTS: ReadonlySet<DialectId> = new Set(['draft-02', 'draft-03', 'draft-04']);
+const LEGACY_ID_DIALECTS: ReadonlySet<DialectId> = new Set([
+	'draft-01',
+	'draft-02',
+	'draft-03',
+	'draft-04',
+]);
 
 function prepareLegacyId(
 	node: JSONSchema,
