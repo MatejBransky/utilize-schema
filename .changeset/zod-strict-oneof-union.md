@@ -1,0 +1,5 @@
+---
+'@utilize/zod': minor
+---
+
+Generate a plain `z.union()` for a `oneOf` of strict objects that each require a different key, as schemars writes externally tagged enums: `{ "oneOf": [{ "type": "object", "properties": { "socksv4": { "type": "string" } }, "required": ["socksv4"], "additionalProperties": false }, …] }`. A value with `socksv4` is rejected by every other branch, so at most one branch can match, and the output is now `z.union([z.strictObject({ socksv4: z.string() }), …])` instead of `oneOfSchema([…])`. The union accepts the same values, but it no longer runs every branch, it keeps `.options`, and `z.toJSONSchema()` works on it. Code that relied on the result being a `oneOfSchema` (for example its `z.any()` input type) sees a `z.ZodUnion` instead. Two branches count as disjoint when one of them requires a key, with a schema that has a `type`, `const` or `enum` and no `default`, and the other has `additionalProperties: false` and neither declares the key in `properties` nor matches it with a `patternProperties` pattern.

@@ -15,6 +15,25 @@ function branch(schema: JSONSchema): ParsedJSONSchemaObject {
 	return parsedSchema(schema);
 }
 
+/** An externally tagged variant as schemars writes it: `{ "<key>": "…" }` and nothing else. */
+function strictVariant(key: string, extra: JSONSchema = {}): JSONSchema {
+	return {
+		type: 'object',
+		properties: { [key]: { type: 'string' } },
+		required: [key],
+		additionalProperties: false,
+		...extra,
+	};
+}
+
+function tagged(kind: string): JSONSchema {
+	return { type: 'object', properties: { kind: { const: kind } }, required: ['kind'] };
+}
+
+function exclusive(...schemas: JSONSchema[]): boolean {
+	return areMutuallyExclusive(schemas.map(branch), options);
+}
+
 describe('areMutuallyExclusive', () => {
 	test('accepts disjoint literal branches', () => {
 		expect(areMutuallyExclusive([branch({ const: 'a' }), branch({ const: 'b' })], options)).toBe(
@@ -58,5 +77,84 @@ describe('areMutuallyExclusive', () => {
 				isOpaque: (schema) => schema === opaque,
 			})
 		).toBe(false);
+	});
+
+	describe('strict objects', () => {
+		test('accepts branches that each require a key the others reject', () => {
+			expect(
+				exclusive(strictVariant('socksv4'), strictVariant('socksv5'), strictVariant('http'))
+			).toBe(true);
+		});
+
+		test('needs only one branch of a pair to reject the key the other requires', () => {
+			const open = { ...strictVariant('a'), additionalProperties: true };
+
+			expect(exclusive(open, strictVariant('b'))).toBe(true);
+		});
+
+		test('combines the rules pair by pair', () => {
+			expect(exclusive(tagged('a'), tagged('b'), strictVariant('other'))).toBe(true);
+		});
+
+		test('lets a strict branch without a type reject the key', () => {
+			const untyped = { ...strictVariant('b'), type: undefined };
+
+			expect(exclusive(strictVariant('a'), untyped)).toBe(true);
+		});
+
+		test.each<[string, JSONSchema, JSONSchema]>([
+			[
+				'the branches allow additional properties',
+				{ ...strictVariant('a'), additionalProperties: undefined },
+				{ ...strictVariant('b'), additionalProperties: undefined },
+			],
+			[
+				'additionalProperties is a schema',
+				{ ...strictVariant('a'), additionalProperties: { type: 'string' } },
+				{ ...strictVariant('b'), additionalProperties: { type: 'string' } },
+			],
+			[
+				'each branch declares the key the other requires',
+				strictVariant('a', { properties: { a: { type: 'string' }, b: { type: 'string' } } }),
+				strictVariant('b', { properties: { a: { type: 'string' }, b: { type: 'string' } } }),
+			],
+			[
+				'each branch has a pattern for the key the other requires',
+				strictVariant('a', { patternProperties: { '^b$': {} } }),
+				strictVariant('b', { patternProperties: { '^a$': {} } }),
+			],
+			[
+				'the patterns only match in Unicode mode',
+				strictVariant('a', { patternProperties: { '^\\p{L}$': {} } }),
+				strictVariant('b', { patternProperties: { '^\\p{L}$': {} } }),
+			],
+			[
+				'no key is required',
+				{ ...strictVariant('a'), required: undefined },
+				{ ...strictVariant('b'), required: undefined },
+			],
+			[
+				'non-objects match both branches',
+				{ ...strictVariant('a'), type: undefined },
+				{ ...strictVariant('b'), type: undefined },
+			],
+			[
+				'a required key accepts a missing value',
+				strictVariant('a', { properties: { a: {} } }),
+				strictVariant('b', { properties: { b: true } }),
+			],
+			[
+				'a required key has a default',
+				strictVariant('a', { properties: { a: { type: 'string', default: 'a' } } }),
+				strictVariant('b', { properties: { b: { type: 'string', default: 'b' } } }),
+			],
+			[
+				'the required key is __proto__',
+				strictVariant('__proto__'),
+				{ type: 'object', additionalProperties: false },
+			],
+		])('rejects strict objects when %s', (_, first, second) => {
+			expect(exclusive(first, second)).toBe(false);
+		});
 	});
 });

@@ -8,9 +8,18 @@ import type {
 
 import { jsonEquals, valueHasType } from './jsonValues';
 
+import { unicodePattern } from '../regex';
+
 /**
- * What a branch can accept at most, read from its `const`, `enum`, `type` and
- * the `const` of its required properties. Any other keyword only narrows it.
+ * Zod skips an own `__proto__` key when it parses an object, so whether a
+ * branch rejects it depends on more than the keywords read here.
+ */
+const PROTO = '__proto__';
+
+/**
+ * What a branch can accept at most, read from its `const`, `enum`, `type`,
+ * `required`, the `const` of its required properties and the keys that
+ * `additionalProperties: false` leaves it. Any other keyword only narrows it.
  */
 interface BranchShape {
 	/** The only values the branch accepts. */
@@ -19,6 +28,15 @@ interface BranchShape {
 	types?: JSONSchemaTypeName[];
 	/** For a branch that accepts objects only: required properties and their only values. */
 	tags: Map<string, unknown[]>;
+	/** For a branch that accepts objects only: keys that every accepted object has. */
+	requiredKeys: string[];
+	/** For a branch with `additionalProperties: false`: whether an accepted object can have the key. */
+	allowsKey?: (key: string) => boolean;
+}
+
+interface RequiredProperties {
+	tags: Map<string, unknown[]>;
+	requiredKeys: string[];
 }
 
 export interface ExclusiveBranchesOptions {
@@ -60,7 +78,7 @@ function shapeOf(
 	visiting: Set<ParsedJSONSchemaObject>
 ): BranchShape | undefined {
 	if (schema === false) {
-		return { values: [], tags: new Map() };
+		return { values: [], ...noRequiredProperties() };
 	}
 
 	// `default` lets Zod accept a missing value, which could then match
@@ -78,12 +96,17 @@ function shapeOf(
 	const dialect = dialectOf(schema, options.dialect);
 	const types = typesOf(schema);
 
+	// `required` only applies to objects, so a branch that also accepts other
+	// types does not have to contain the keys.
+	const required = types?.every((type) => type === 'object')
+		? requiredProperties(schema, options, visiting)
+		: noRequiredProperties();
+
 	return {
 		values: valuesOf(schema, dialect),
 		types,
-		tags: types?.every((type) => type === 'object')
-			? requiredTags(schema, options, visiting)
-			: new Map<string, unknown[]>(),
+		...required,
+		allowsKey: closedKeys(schema),
 	};
 }
 
@@ -117,23 +140,56 @@ function typesOf(schema: ParsedJSONSchemaObject): JSONSchemaTypeName[] | undefin
 	return types.every((type) => typeof type === 'string') ? types : undefined;
 }
 
-function requiredTags(
+function noRequiredProperties(): RequiredProperties {
+	return { tags: new Map(), requiredKeys: [] };
+}
+
+function requiredProperties(
 	schema: ParsedJSONSchemaObject,
 	options: ExclusiveBranchesOptions,
 	visiting: Set<ParsedJSONSchemaObject>
-): Map<string, unknown[]> {
-	const tags = new Map<string, unknown[]>();
+): RequiredProperties {
+	const required = noRequiredProperties();
+	const properties = schema.properties ?? {};
 
 	for (const key of schema.required ?? []) {
-		const property = schema.properties?.[key];
-		const values = property && shapeOf(property, options, new Set(visiting))?.values;
+		const declared = Object.hasOwn(properties, key);
+		const shape = declared ? shapeOf(properties[key], options, new Set(visiting)) : undefined;
 
-		if (values) {
-			tags.set(key, values);
+		if (shape?.values) {
+			required.tags.set(key, shape.values);
+		}
+
+		// The object generator checks an undeclared required key with
+		// `Object.hasOwn`, whatever schema the key gets.
+		if (key !== PROTO && (!declared || rejectsMissingValue(shape))) {
+			required.requiredKeys.push(key);
 		}
 	}
 
-	return tags;
+	return required;
+}
+
+/**
+ * Zod lets a required key be missing when its schema has a `.default()`, also
+ * on one branch of a union. A schema limited to some types or values has
+ * neither, so it rejects the missing value.
+ */
+function rejectsMissingValue(shape: BranchShape | undefined): boolean {
+	return shape?.types !== undefined || shape?.values !== undefined;
+}
+
+function closedKeys(schema: ParsedJSONSchemaObject): BranchShape['allowsKey'] {
+	if (schema.additionalProperties !== false) {
+		return undefined;
+	}
+
+	const properties = schema.properties ?? {};
+	const patterns = Object.keys(schema.patternProperties ?? {}).map((pattern) =>
+		unicodePattern(pattern, 'patternProperties')
+	);
+
+	return (key) => Object.hasOwn(properties, key) || patterns.some((pattern) => pattern.test(key));
 }
 
 function areDisjoint(left: BranchShape, right: BranchShape): boolean {
@@ -142,8 +198,16 @@ function areDisjoint(left: BranchShape, right: BranchShape): boolean {
 		haveNoValueOfType(left.values, right.types) ||
 		haveNoValueOfType(right.values, left.types) ||
 		haveNoCommonType(left.types, right.types) ||
-		[...left.tags].some(([key, values]) => haveNoCommonValue(values, right.tags.get(key)))
+		[...left.tags].some(([key, values]) => haveNoCommonValue(values, right.tags.get(key))) ||
+		requiresRejectedKey(left, right) ||
+		requiresRejectedKey(right, left)
 	);
+}
+
+function requiresRejectedKey(shape: BranchShape, other: BranchShape): boolean {
+	const { allowsKey } = other;
+
+	return allowsKey !== undefined && shape.requiredKeys.some((key) => !allowsKey(key));
 }
 
 function haveNoCommonValue(left?: unknown[], right?: unknown[]): boolean {
