@@ -195,6 +195,12 @@ export type Tree = z.infer<typeof Tree>;
 The generated `Value` alias is internal; use the exported type in your own
 code.
 
+An object whose keys all have to match one `patternProperties` pattern
+(`additionalProperties: false`, no `properties` and no `required`) becomes
+`z.record(z.string(), …)` with a refinement that rejects every other key, so
+its values keep their type. Any other object with patterns stays a
+`z.looseObject()` with a refinement, and its undeclared values are `unknown`.
+
 `oneOf` becomes a plain `z.union()`, or a `z.discriminatedUnion()` as
 described below, when no value can match two branches:
 different `const` or `enum` values, different types, objects with a different

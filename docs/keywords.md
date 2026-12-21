@@ -49,7 +49,7 @@ regression fails the suite instead of drifting silently.
 | `required`                                   | ✅  | ✅            | Supported                                                                             |
 | `additionalProperties`                       | ✅  | ✅            | Zod `z.strictObject`/`.catchall`, Effect keeps excess keys and filters them           |
 | `minProperties` / `maxProperties`            | ✅  | ✅            | Counted on the input, so undeclared keys count too                                    |
-| `patternProperties`                          | ✅  | ✅            | Every matching pattern is validated, then `additionalProperties` applies              |
+| `patternProperties`                          | ✅  | ✅            | Each matching pattern, then `additionalProperties`; Zod `z.record` for a lone pattern |
 | `propertyNames`                              | ✅  | ✅            | Supported                                                                             |
 | `items`                                      | ✅  | ✅            | Supported                                                                             |
 | `prefixItems`                                | ✅  | ✅            | 2020-12 syntax, also via the tuple form of `items`                                    |
