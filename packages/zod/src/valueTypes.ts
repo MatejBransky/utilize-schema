@@ -18,7 +18,7 @@ import { literalGenerator } from './generators/literalGenerator';
 import { multipleTypeGenerator } from './generators/multipleTypeGenerator';
 import { nullGenerator } from './generators/nullGenerator';
 import { numberGenerator } from './generators/numberGenerator';
-import { objectGenerator } from './generators/objectGenerator';
+import { objectGenerator, singlePatternOf } from './generators/objectGenerator';
 import { oneOfGenerator } from './generators/oneOfGenerator';
 import { recordGenerator } from './generators/recordGenerator';
 import { composedSchemaParts, refSiblingConstraints } from './generators/schemaParts';
@@ -426,6 +426,12 @@ function renderIndexSignature(
 	context: ValueTypeContext
 ): string | undefined {
 	const additionalProperties = schema.additionalProperties;
+
+	const patternSchema = singlePatternOf(schema)?.[1];
+
+	if (patternSchema !== undefined) {
+		return isParsedJSONSchemaObject(patternSchema) ? renderType(patternSchema, context) : 'unknown';
+	}
 
 	if (schema.patternProperties && Object.keys(schema.patternProperties).length > 0) {
 		// The generator keeps the object open so that matching keys survive the
