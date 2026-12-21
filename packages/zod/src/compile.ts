@@ -26,7 +26,10 @@ export interface CompileOptions
 	extends
 		DialectOptions,
 		SchemaValidationOptions,
-		Pick<GenerateOptions, 'customNameResolver' | 'schemaName' | 'typeName' | 'runtimeImport'> {
+		Pick<
+			GenerateOptions,
+			'customNameResolver' | 'schemaName' | 'typeName' | 'runtimeImport' | 'protoKeys'
+		> {
 	input: string;
 	output?: string;
 	cwd?: string;
@@ -54,7 +57,10 @@ export interface CompileSchemaOptions
 	extends
 		DialectOptions,
 		SchemaValidationOptions,
-		Pick<GenerateOptions, 'customNameResolver' | 'schemaName' | 'typeName' | 'runtimeImport'> {
+		Pick<
+			GenerateOptions,
+			'customNameResolver' | 'schemaName' | 'typeName' | 'runtimeImport' | 'protoKeys'
+		> {
 	cwd: string;
 	fileName: string;
 	readOnlyKeyword?: boolean;
@@ -88,6 +94,7 @@ export async function compile(userOptions: CompileOptions) {
 		formatMode: userOptions.formatMode,
 		customSchemaResolver: userOptions.customSchemaResolver,
 		runtimeImport: userOptions.runtimeImport,
+		protoKeys: userOptions.protoKeys,
 		format: userOptions.format,
 		externalSchemas: userOptions.externalSchemas,
 		validateSchema: userOptions.validateSchema,
@@ -118,6 +125,7 @@ function renderZodModule(
 		formatMode: options.formatMode,
 		customSchemaResolver: options.customSchemaResolver,
 		runtimeImport: options.runtimeImport,
+		protoKeys: options.protoKeys,
 	});
 
 	return options.format ? options.format(code) : code;

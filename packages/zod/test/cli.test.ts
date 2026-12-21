@@ -215,6 +215,26 @@ describe('CLI path handling', () => {
 		expect(stderr()).toContain('--keyword-policy');
 	});
 
+	test('--proto-keys validate checks an own __proto__ key of a record', async () => {
+		const schema = JSON.stringify({ type: 'object', additionalProperties: { type: 'integer' } });
+		const ignored = createIo(schema);
+		const validated = createIo(schema);
+
+		expect(await run([], ignored.io)).toBe(0);
+		expect(await run(['--proto-keys', 'validate'], validated.io)).toBe(0);
+		expect(ignored.stdout()).toContain('export const Root = z.record(z.string(), z.int())');
+		expect(validated.stdout()).toContain("Object.getOwnPropertyDescriptor(value, '__proto__')");
+	});
+
+	test('rejects an unknown --proto-keys value', async () => {
+		const { io, stderr } = createIo(JSON.stringify({ type: 'string' }));
+
+		const exitCode = await run(['--proto-keys', 'nope'], io);
+
+		expect(exitCode).toBe(1);
+		expect(stderr()).toContain('--proto-keys');
+	});
+
 	test('detects the entrypoint through a symlink', async () => {
 		const directory = await makeDirectory();
 		const real = join(directory, 'real.mjs');
