@@ -32,7 +32,7 @@ export const formatNames = [
 	'cidrv4',
 	'cidrv6',
 	'regex',
-	'color',
+	'color-legacy',
 	'time-legacy',
 ] as const;
 

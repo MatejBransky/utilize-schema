@@ -122,9 +122,11 @@ function appliesToString(
 		return true;
 	}
 
-	return (
-		assertFormats &&
-		typeof schema.format === 'string' &&
-		hasFormatValidator(validationFormatName(schema.format, dialect.id))
-	);
+	if (!assertFormats || typeof schema.format !== 'string') {
+		return false;
+	}
+
+	const validationFormat = validationFormatName(schema.format, dialect.id);
+
+	return validationFormat !== undefined && hasFormatValidator(validationFormat);
 }

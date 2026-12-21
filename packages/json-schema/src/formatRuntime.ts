@@ -40,29 +40,53 @@ export function hasFormatValidator(format: string): boolean {
 }
 
 /**
- * The validator name for a `format`. Draft-03 spelled several formats
- * differently, and the older drafts accept the wider hostname rules the later
- * ones tightened.
+ * Validators that only a dialect's own spelling reaches, such as draft-03's
+ * `time`. Their names are internal: a schema that writes one itself uses a
+ * format no dialect defines, so it stays unvalidated like any unknown format.
  */
-export function validationFormatName(format: string, dialect: DialectId): string {
+const internalFormatNames: ReadonlySet<string> = new Set([
+	'hostname-legacy',
+	'time-legacy',
+	'color-legacy',
+]);
+
+/**
+ * Draft-03 names for formats that later drafts renamed, dropped or redefined.
+ * `color` and `time` only carry these rules in draft-03: from draft-04 on
+ * `color` is unknown and `time` is the RFC 3339 time with an offset.
+ */
+const draft03FormatNames: ReadonlyMap<string, string> = new Map([
+	['ip-address', 'ipv4'],
+	['host-name', 'hostname-legacy'],
+	['time', 'time-legacy'],
+	['color', 'color-legacy'],
+]);
+
+/** Dialects that accept the wider hostname rules the later ones tightened. */
+const legacyHostnameDialects: ReadonlySet<DialectId> = new Set([
+	'draft-03',
+	'draft-04',
+	'draft-06',
+]);
+
+/**
+ * The validator name for a `format`, or `undefined` when the name is one of
+ * the internal validator names, which no schema can ask for directly.
+ */
+export function validationFormatName(format: string, dialect: DialectId): string | undefined {
+	if (internalFormatNames.has(format)) {
+		return undefined;
+	}
+
 	if (dialect === 'draft-03') {
-		if (format === 'ip-address') {
-			return 'ipv4';
-		}
+		const draft03Name = draft03FormatNames.get(format);
 
-		if (format === 'host-name') {
-			return 'hostname-legacy';
-		}
-
-		if (format === 'time') {
-			return 'time-legacy';
+		if (draft03Name !== undefined) {
+			return draft03Name;
 		}
 	}
 
-	if (
-		format === 'hostname' &&
-		(dialect === 'draft-03' || dialect === 'draft-04' || dialect === 'draft-06')
-	) {
+	if (format === 'hostname' && legacyHostnameDialects.has(dialect)) {
 		return 'hostname-legacy';
 	}
 

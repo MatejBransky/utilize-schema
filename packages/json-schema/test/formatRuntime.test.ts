@@ -4,7 +4,7 @@ import {
 	formats,
 	formatBase64,
 	formatBase64Url,
-	formatColor,
+	formatColorLegacy,
 	formatCidrv4,
 	formatCidrv6,
 	formatCuid,
@@ -258,13 +258,13 @@ describe('format names', () => {
 
 describe('draft-03 formats', () => {
 	test('accepts CSS color keywords and three or six digit hex codes', () => {
-		expect(formatColor('fuchsia')).toBe(true);
-		expect(formatColor('RebeccaPurple')).toBe(true);
-		expect(formatColor('#C89')).toBe(true);
-		expect(formatColor('#CC8899')).toBe(true);
-		expect(formatColor('#00332520')).toBe(false);
-		expect(formatColor('puce')).toBe(false);
-		expect(formatColor('light_grayish_red-violet')).toBe(false);
+		expect(formatColorLegacy('fuchsia')).toBe(true);
+		expect(formatColorLegacy('RebeccaPurple')).toBe(true);
+		expect(formatColorLegacy('#C89')).toBe(true);
+		expect(formatColorLegacy('#CC8899')).toBe(true);
+		expect(formatColorLegacy('#00332520')).toBe(false);
+		expect(formatColorLegacy('puce')).toBe(false);
+		expect(formatColorLegacy('light_grayish_red-violet')).toBe(false);
 	});
 
 	test('accepts hh:mm:ss without an offset', () => {
@@ -283,4 +283,18 @@ describe('draft-03 formats', () => {
 		expect(validationFormatName('hostname', 'draft-07')).toBe('hostname');
 		expect(validationFormatName('email', 'draft-03')).toBe('email');
 	});
+
+	test('maps color only in draft-03', () => {
+		expect(validationFormatName('color', 'draft-03')).toBe('color-legacy');
+		expect(validationFormatName('color', 'draft-07')).toBe('color');
+		expect(hasFormatValidator('color')).toBe(false);
+	});
+
+	test.each(['time-legacy', 'color-legacy', 'hostname-legacy'])(
+		'does not let a schema ask for the internal %s validator',
+		(format) => {
+			expect(validationFormatName(format, 'draft-03')).toBeUndefined();
+			expect(validationFormatName(format, 'draft-07')).toBeUndefined();
+		}
+	);
 });

@@ -67,6 +67,11 @@ export function isKnownFormat(format: string, context: GeneratorContext): boolea
 
 function formatExpression(format: string, context: GeneratorContext) {
 	const validationFormat = validationFormatName(format, context.dialect.id);
+
+	if (validationFormat === undefined) {
+		return undefined;
+	}
+
 	const method = ownValue(formatToZodMethod, validationFormat);
 
 	if (method) {

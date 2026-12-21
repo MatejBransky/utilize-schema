@@ -804,7 +804,7 @@ const cssColorNames = new Set(
 const hexColorPattern = new RegExp(String.raw`^#(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})${exactEnd}`, 'u');
 
 /** Draft-03 `color`: a CSS color keyword or a three or six digit hex code. */
-export function formatColor(value: string): boolean {
+export function formatColorLegacy(value: string): boolean {
 	return hexColorPattern.test(value) || cssColorNames.has(value.toLowerCase());
 }
 
@@ -870,6 +870,6 @@ export const formats = {
 	cidrv4: formatCidrv4,
 	cidrv6: formatCidrv6,
 	regex: formatRegex,
-	color: formatColor,
+	'color-legacy': formatColorLegacy,
 	'time-legacy': formatTimeLegacy,
 } satisfies Record<string, FormatValidator>;

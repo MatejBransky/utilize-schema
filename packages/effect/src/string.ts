@@ -38,7 +38,7 @@ function stringFormat(schema: ParsedJSONSchemaObject, context: Context): string 
 
 	const validationFormat = validationFormatName(schema.format, context.dialect.id);
 
-	if (hasFormatValidator(validationFormat)) {
+	if (validationFormat !== undefined && hasFormatValidator(validationFormat)) {
 		const validator = context.formatOf(validationFormat);
 
 		return `Schema.makeFilter<string>((value) => ${validator}(value) ? undefined : ${JSON.stringify(`Invalid ${schema.format}`)})`;
