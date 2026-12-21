@@ -23,6 +23,7 @@ describe('CLI options', () => {
 
 		expect(exitCode).toBe(0);
 		expect(stdout()).toContain('DO NOT MODIFY IT BY HAND');
+		expect(stdout()).not.toContain('eslint-disable');
 		expect(stdout()).toContain('export type Root = string;');
 	});
 
