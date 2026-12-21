@@ -10,9 +10,10 @@ import type { Dialect, ParsedJSONSchemaObject } from '@utilize/json-schema';
 export type FormatMap = Record<string, string>;
 
 /**
- * What `format` becomes in the generated code. `annotate` keeps it as
- * `.meta({ format })`, which is the JSON Schema default and the default here.
- * `assert` turns known formats into validation (`.iso.date()`, `url` patterns, …).
+ * What `format` becomes in the generated code. `assert` (the default) turns
+ * known formats into validation (`.iso.date()`, `url` patterns, …) and keeps
+ * `.meta({ format })`. `annotate` only keeps `.meta({ format })`, which is what
+ * JSON Schema itself does by default.
  */
 export type FormatMode = 'annotate' | 'assert';
 
@@ -76,7 +77,7 @@ export type GeneratorContext = {
 	dialect: Dialect;
 	/** Maps a `format` to a Zod expression; it applies in both modes, other formats follow `formatMode`. */
 	formatMap?: FormatMap;
-	/** Whether `format` becomes a validation or only metadata. Defaults to `annotate`. */
+	/** Whether `format` becomes a validation or only metadata. Defaults to `assert`. */
 	formatMode?: FormatMode;
 	/** Whether a format the generator does not know stays metadata. Defaults to `annotate`. */
 	unknownFormats?: UnknownFormats;
