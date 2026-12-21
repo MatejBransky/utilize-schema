@@ -12,7 +12,7 @@ import type { CliFlagValues, CliIo, CliOptionsResult } from '@utilize/json-schem
 
 import { compileFile, compileSchema, withBanner } from './compile';
 import type { CompileSchemaOptions } from './compile';
-import type { ProtoKeys } from './generator';
+import type { ProtoKeys, UnknownFormats } from './generator';
 
 export { type CliIo, isEntrypoint };
 
@@ -32,6 +32,9 @@ Options:
   --format-mode <mode>  assert (default) validates known formats
                         (.iso.date(), url patterns, ...), annotate keeps format
                         as metadata
+  --unknown-formats <mode>
+                        annotate (default) keeps a format the generator does
+                        not know as metadata, drop leaves it out
   --runtime-import <module>
                         import the oneOf helper from this module
                         (e.g. @utilize/zod/runtime) instead of declaring it
@@ -48,14 +51,21 @@ const parseOptions = {
 	readonly: { type: 'boolean', default: false },
 	'runtime-import': { type: 'string' },
 	'proto-keys': { type: 'string', default: 'ignore' },
+	'unknown-formats': { type: 'string', default: 'annotate' },
 	...formatAndDialectFlags,
 } as const;
 
 const PROTO_KEYS: readonly ProtoKeys[] = ['ignore', 'validate'];
+const UNKNOWN_FORMATS: readonly UnknownFormats[] = ['annotate', 'drop'];
 
 type CliOptions = Pick<
 	CompileSchemaOptions,
-	'readOnlyKeyword' | 'formatMode' | 'runtimeImport' | 'protoKeys' | keyof DialectOptions
+	| 'readOnlyKeyword'
+	| 'formatMode'
+	| 'runtimeImport'
+	| 'protoKeys'
+	| 'unknownFormats'
+	| keyof DialectOptions
 >;
 
 export async function run(
@@ -88,12 +98,19 @@ function readOptions(
 		return { ok: false, error: '--proto-keys must be "ignore" or "validate"' };
 	}
 
+	const unknownFormats = values['unknown-formats'];
+
+	if (!isUnknownFormats(unknownFormats)) {
+		return { ok: false, error: '--unknown-formats must be "annotate" or "drop"' };
+	}
+
 	return {
 		ok: true,
 		options: {
 			readOnlyKeyword: values.readonly,
 			runtimeImport: values['runtime-import'],
 			protoKeys,
+			unknownFormats,
 			...shared.options,
 		},
 	};
@@ -101,6 +118,10 @@ function readOptions(
 
 function isProtoKeys(value: string): value is ProtoKeys {
 	return PROTO_KEYS.some((mode) => mode === value);
+}
+
+function isUnknownFormats(value: string): value is UnknownFormats {
+	return UNKNOWN_FORMATS.some((mode) => mode === value);
 }
 
 if (isEntrypoint(process.argv[1], import.meta.url)) {

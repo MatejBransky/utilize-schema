@@ -2,12 +2,15 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import type { JSONSchema } from '@utilize/json-schema';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { compile, compileSchema } from '../src';
 
 const recordSchema = { type: 'object', additionalProperties: { type: 'integer' } };
 const PROTO_CHECK = "Object.getOwnPropertyDescriptor(value, '__proto__')";
+const doubleSchema: JSONSchema = { type: 'number', format: 'double' };
+const NUMBER_WITH_META = 'z.number().meta(';
 
 const directories: string[] = [];
 
@@ -133,5 +136,29 @@ describe('compile', () => {
 
 		expect(ignored).not.toContain(PROTO_CHECK);
 		expect(validated).toContain(PROTO_CHECK);
+	});
+
+	test('passes unknownFormats to the generator', async () => {
+		vi.spyOn(console, 'log').mockImplementation(() => {});
+		const directory = await makeDirectory();
+		await writeFile(join(directory, 'schema.json'), JSON.stringify(doubleSchema));
+
+		await compile({ input: 'schema.json', cwd: directory });
+		const annotated = await readFile(join(directory, 'schema.generated.ts'), 'utf8');
+		await compile({ input: 'schema.json', cwd: directory, unknownFormats: 'drop' });
+		const dropped = await readFile(join(directory, 'schema.generated.ts'), 'utf8');
+
+		expect(annotated).toContain(NUMBER_WITH_META);
+		expect(dropped).not.toContain(NUMBER_WITH_META);
+	});
+
+	test('compileSchema passes unknownFormats to the generator', async () => {
+		const code = await compileSchema(doubleSchema, {
+			cwd: process.cwd(),
+			fileName: 'schema.json',
+			unknownFormats: 'drop',
+		});
+
+		expect(code).toContain('export const Schema = z.number();');
 	});
 });

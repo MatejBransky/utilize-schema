@@ -28,7 +28,12 @@ export interface CompileOptions
 		SchemaValidationOptions,
 		Pick<
 			GenerateOptions,
-			'customNameResolver' | 'schemaName' | 'typeName' | 'runtimeImport' | 'protoKeys'
+			| 'customNameResolver'
+			| 'schemaName'
+			| 'typeName'
+			| 'runtimeImport'
+			| 'protoKeys'
+			| 'unknownFormats'
 		> {
 	input: string;
 	output?: string;
@@ -59,7 +64,12 @@ export interface CompileSchemaOptions
 		SchemaValidationOptions,
 		Pick<
 			GenerateOptions,
-			'customNameResolver' | 'schemaName' | 'typeName' | 'runtimeImport' | 'protoKeys'
+			| 'customNameResolver'
+			| 'schemaName'
+			| 'typeName'
+			| 'runtimeImport'
+			| 'protoKeys'
+			| 'unknownFormats'
 		> {
 	cwd: string;
 	fileName: string;
@@ -95,6 +105,7 @@ export async function compile(userOptions: CompileOptions) {
 		customSchemaResolver: userOptions.customSchemaResolver,
 		runtimeImport: userOptions.runtimeImport,
 		protoKeys: userOptions.protoKeys,
+		unknownFormats: userOptions.unknownFormats,
 		format: userOptions.format,
 		externalSchemas: userOptions.externalSchemas,
 		validateSchema: userOptions.validateSchema,
@@ -126,6 +137,7 @@ function renderZodModule(
 		customSchemaResolver: options.customSchemaResolver,
 		runtimeImport: options.runtimeImport,
 		protoKeys: options.protoKeys,
+		unknownFormats: options.unknownFormats,
 	});
 
 	return options.format ? options.format(code) : code;
