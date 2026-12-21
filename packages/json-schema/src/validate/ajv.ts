@@ -20,7 +20,12 @@ const ajvOptions = {
 } as const;
 
 /** Dialects that define a schema as an object only. */
-const LEGACY_DIALECTS: ReadonlySet<DialectId> = new Set(['draft-02', 'draft-03', 'draft-04']);
+const LEGACY_DIALECTS: ReadonlySet<DialectId> = new Set([
+	'draft-01',
+	'draft-02',
+	'draft-03',
+	'draft-04',
+]);
 
 /** Meta-schema each dialect is checked against. The dialect is resolved by the parser. */
 const metaSchemas: Record<DialectId, string> = {
@@ -63,7 +68,7 @@ async function validate(
 		return [{ pointer: '', message: 'must be an object or a boolean', keyword: 'type' }];
 	}
 
-	// Every dialect from draft-06 on allows a boolean document. Draft-02 to
+	// Every dialect from draft-06 on allows a boolean document. Draft-01 to
 	// draft-04 define a schema as an object only, so a boolean root has no
 	// meta-schema to pass.
 	if (typeof schema === 'boolean') {
