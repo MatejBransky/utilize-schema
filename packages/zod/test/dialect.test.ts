@@ -342,4 +342,18 @@ describe('draft-02', () => {
 		expect(Root.safeParse(5.5).success).toBe(true);
 		expect(Root.safeParse(5.25).success).toBe(false);
 	});
+
+	test.each([
+		['time', '08:30:06', '08:30:06Z'],
+		['ip-address', '192.168.0.1', '::1'],
+		['color', '#fff', 'rgb(0, 0, 0)'],
+	])('validates %s with the draft-02 meaning', async (format, valid, invalid) => {
+		const Root = await compileToZod(
+			{ $schema: draft02, type: 'string', format },
+			{ formatMode: 'assert' }
+		);
+
+		expect(Root.safeParse(valid).success).toBe(true);
+		expect(Root.safeParse(invalid).success).toBe(false);
+	});
 });

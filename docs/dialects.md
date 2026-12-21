@@ -81,7 +81,8 @@ own tests instead of a baseline. It uses three keywords draft-03 replaced:
 | `divisibleBy`                                       | `multipleOf`                                     |
 
 The `extends`, `disallow`, `id` and schema-valued `type` spellings behave as in
-draft-03. Ajv has no draft-02 meta-schema, so `--validate` needs another
+draft-03, and so do the `ip-address`, `time` and `color` formats. Draft-02 has
+no `host-name` format; draft-03 added it. Ajv has no draft-02 meta-schema, so `--validate` needs another
 validator for these documents.
 
 ## Keyword policy

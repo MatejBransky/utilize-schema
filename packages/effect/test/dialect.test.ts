@@ -249,4 +249,18 @@ describe('draft-02', () => {
 		expect(decode(Root, 5.5)).toEqual(5.5);
 		expect(decode(Root, 5.25)).toBeUndefined();
 	});
+
+	test.each([
+		['time', '08:30:06', '08:30:06Z'],
+		['ip-address', '192.168.0.1', '::1'],
+		['color', '#fff', 'rgb(0, 0, 0)'],
+	])('validates %s with the draft-02 meaning', async (format, valid, invalid) => {
+		const Root = await compileToSchema(
+			{ $schema: draft02, type: 'string', format } satisfies TestSchema,
+			{ formatMode: 'assert' }
+		);
+
+		expect(decode(Root, valid)).toEqual(valid);
+		expect(decode(Root, invalid)).toBeUndefined();
+	});
 });
