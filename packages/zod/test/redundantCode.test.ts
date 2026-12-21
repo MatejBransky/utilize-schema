@@ -843,6 +843,23 @@ describe('a repeated $ref wrapped in allOf to keep its annotations', () => {
 		expect(code).toContain('first: First.optional(), second: First.optional()');
 	});
 
+	test('still declares it when the dialect applies a constraint next to the $ref', async () => {
+		const wrapper: JSONSchema = {
+			description: 'A short name',
+			allOf: [{ $ref: '#/$defs/Name', maxLength: 8 }],
+		};
+
+		const code = await generateCode({
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			type: 'object',
+			properties: { first: structuredClone(wrapper), second: structuredClone(wrapper) },
+			$defs: { Name: { type: 'string' } },
+		});
+
+		expect(code).toMatch(/^const First = /m);
+		expect(code).toContain('first: First.optional(), second: First.optional()');
+	});
+
 	test('validates every place it appears', async () => {
 		const Root = await compileToZod({
 			type: 'object',
