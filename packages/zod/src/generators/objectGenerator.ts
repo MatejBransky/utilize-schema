@@ -191,44 +191,39 @@ function protoPropertyCheck(
 	context: GeneratorContext,
 	generateSchema: Recursion['generateSchema']
 ): string {
-	const properties = schema.properties ?? {};
-	const declared = Object.hasOwn(properties, PROTO);
 	const required = schema.required?.includes(PROTO) ?? false;
-	const keywordCheck =
-		declared || required || validatesProtoKeys(context)
-			? protoKeywordCheck(schema, declared, context, generateSchema)
-			: NO_KEYWORD_CHECK;
-	const valueExpressions = [
-		...(declared ? [generateSchema(properties[PROTO], context)] : []),
-		...keywordCheck.valueExpressions,
-	];
+	const named = required || Object.hasOwn(schema.properties ?? {}, PROTO);
 
-	if (!required && valueExpressions.length === 0 && !keywordCheck.rejectAsAdditional) {
+	if (!named && !validatesProtoKeys(context)) {
 		return '';
 	}
 
-	return protoInputCheck({
-		required,
-		rejectAsAdditional: keywordCheck.rejectAsAdditional,
-		valueExpressions,
-	});
+	const { valueExpressions, rejectAsAdditional } = protoValueChecks(
+		schema,
+		context,
+		generateSchema
+	);
+
+	if (!required && valueExpressions.length === 0 && !rejectAsAdditional) {
+		return '';
+	}
+
+	return protoInputCheck({ required, rejectAsAdditional, valueExpressions });
 }
 
-type ProtoKeywordCheck = Pick<ProtoInputCheck, 'valueExpressions' | 'rejectAsAdditional'>;
-
-const NO_KEYWORD_CHECK: ProtoKeywordCheck = { valueExpressions: [], rejectAsAdditional: false };
-
 /**
- * What `patternProperties` and `additionalProperties` require of an own
- * `__proto__` key. The key is constant, so a pattern that matches it is known
- * at generation time.
+ * Every schema that an own `__proto__` key has to satisfy: its declared
+ * property, the matching `patternProperties` and otherwise
+ * `additionalProperties`. The key is constant, so a pattern that matches it is
+ * known at generation time.
  */
-function protoKeywordCheck(
+function protoValueChecks(
 	schema: ParsedJSONSchemaObject,
-	declared: boolean,
 	context: GeneratorContext,
 	generateSchema: Recursion['generateSchema']
-): ProtoKeywordCheck {
+): Required<Pick<ProtoInputCheck, 'valueExpressions' | 'rejectAsAdditional'>> {
+	const properties = schema.properties ?? {};
+	const declared = Object.hasOwn(properties, PROTO);
 	const patterns = Object.entries(schema.patternProperties ?? {});
 	const matchingPatterns = patterns.filter(([pattern]) =>
 		unicodePattern(pattern, 'patternProperties').test(PROTO)
@@ -243,6 +238,7 @@ function protoKeywordCheck(
 
 	return {
 		valueExpressions: [
+			...(declared ? [generateSchema(properties[PROTO], context)] : []),
 			...matchingPatterns.map(([, subschema]) => generateSchema(subschema, context)),
 			...additionalSchema,
 		],
