@@ -238,6 +238,36 @@ describe('a format next to keywords generated as an intersection', () => {
 	});
 });
 
+describe('a format on a schema without a type', () => {
+	test('is annotated on the schema only, not on the check for its implied string type', async () => {
+		await expect(generateCode({ format: 'email' })).toMatchCode(ts`
+			import { formatEmail } from '@utilize/json-schema/formats';
+
+			export const Root = z
+				.any()
+				.superRefine((value, ctx) => {
+					{
+						if (typeof value === 'string') {
+							const result = z
+								.string()
+								.refine(formatEmail, { message: 'Invalid email' })
+								.safeParse(value);
+
+							if (!result.success) {
+								for (const issue of result.error.issues) {
+									ctx.addIssue({ code: 'custom', message: issue.message, path: [...issue.path] });
+								}
+							}
+						}
+					}
+				})
+				.pipe(z.unknown())
+				.meta({ format: 'email' });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+});
+
 describe('an anyOf with a branch that accepts every value', () => {
 	const tagged: JSONSchema = {
 		oneOf: [
