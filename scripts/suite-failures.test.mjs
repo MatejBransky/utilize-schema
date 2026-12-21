@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { remainingRuntimeFailures2019 } from '../packages/test-utils/src/suite/remainingRuntimeFailures.ts';
+import {
+	remainingRuntimeFailures2019,
+	remainingRuntimeFailures2020,
+} from '../packages/test-utils/src/suite/remainingRuntimeFailures.ts';
 
 import { collectDialectFailures, renderDialectFailures } from './suite-failures.mjs';
 
@@ -83,6 +86,25 @@ void test('renderDialectFailures shares the remaining runtime failures', () => {
 	assert.match(source, /\t\t\.\.\.remainingRuntimeFailures2019,/);
 	assert.match(source, /"sample\.json :: case \(1 failed\)",/);
 	assert.doesNotMatch(source, new RegExp(JSON.stringify(remainingRuntimeFailures2019[0])));
+});
+
+void test('renderDialectFailures imports the shared list of every dialect that has one', () => {
+	const source = renderDialectFailures(
+		{
+			'2019-09': [...remainingRuntimeFailures2019],
+			'2020-12': [...remainingRuntimeFailures2020, 'sample.json :: case (1 failed)'],
+		},
+		'node script.mjs'
+	);
+
+	assert.match(
+		source,
+		/import \{ remainingRuntimeFailures2019, remainingRuntimeFailures2020 \} from '@utilize\/test-utils\/suite\/remainingRuntimeFailures';/
+	);
+	assert.match(
+		source,
+		/\t"2020-12": \[\n\t\t\.\.\.remainingRuntimeFailures2020,\n\t\t"sample\.json :: case \(1 failed\)",\n\t\],/
+	);
 });
 
 void test('renderDialectFailures rejects a partially fixed shared list', () => {
