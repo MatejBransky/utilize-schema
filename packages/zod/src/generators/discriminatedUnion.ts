@@ -43,11 +43,15 @@ const asExtension: GenerateSchemaOptions = { extendReference: true };
  * has to be a Zod object: an inline object, a reference to one, or a
  * reference that the branch extends with the tag, as schemars writes an
  * internally tagged enum.
+ *
+ * `preferredKey` is tried first when several properties tell the branches
+ * apart, e.g. the one that a `discriminator` keyword names.
  */
 export function discriminatedUnion(
 	branches: ParsedJSONSchema[],
 	context: GeneratorContext,
-	recursion: Recursion
+	recursion: Recursion,
+	preferredKey?: string
 ): string | undefined {
 	if (branches.length < 2) {
 		return undefined;
@@ -58,7 +62,7 @@ export function discriminatedUnion(
 		isOpaque: (node) => isResolvedByCaller(context.customSchemaResolver, node),
 	});
 
-	for (const [key, values] of tags) {
+	for (const [key, values] of preferredFirst(tags, preferredKey)) {
 		if (!values.every(isLiteralList)) {
 			continue;
 		}
@@ -75,6 +79,14 @@ export function discriminatedUnion(
 	}
 
 	return undefined;
+}
+
+function preferredFirst<V>(tags: Map<string, V>, preferredKey: string | undefined): [string, V][] {
+	const entries = [...tags];
+
+	return entries.sort(
+		([left], [right]) => Number(right === preferredKey) - Number(left === preferredKey)
+	);
 }
 
 /** How to generate the branch as an option of the union, or `undefined` when it cannot be one. */

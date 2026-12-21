@@ -63,7 +63,7 @@ regression fails the suite instead of drifting silently.
 | `oneOf`                                      | ✅  | ✅            | Zod requires exactly one match; Effect uses the exclusive union mode                  |
 | `not`                                        | ✅  | ✅            | Supported                                                                             |
 | `if` / `then` / `else`                       | ✅  | ✅            | Supported                                                                             |
-| `discriminator`                              | ✅  | —             | Zod emits a discriminated union; Effect ignores the annotation                        |
+| `discriminator`                              | ✅  | —             | Zod prefers the named tag for a discriminated union; Effect ignores the annotation    |
 | `$ref`                                       | ✅  | ✅            | Local, external, cyclic and `$id`/`$anchor` based; boolean targets supported          |
 | `$defs` / `definitions`                      | ✅  | ✅            | Supported                                                                             |
 | `$id` / `$anchor`                            | ✅  | ✅            | Establishes the base URI and resolves fragment identifiers                            |

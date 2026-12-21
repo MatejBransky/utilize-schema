@@ -242,8 +242,11 @@ export const Schema = z.discriminatedUnion('type', [
 ```
 
 The tag itself has to be only a `const` or an `enum`, optionally with a `type`
-that all of its values have. When one branch does not fit, the whole `oneOf` or
-`anyOf` is generated as before. A strict reference, for example, keeps
+that all of its values have. When several properties tell the branches apart,
+the first one in `required` becomes the tag, unless a `oneOf` names another with
+the `discriminator` keyword (a property name; an OpenAPI discriminator object is
+ignored). When one branch does not fit, the whole `oneOf` or `anyOf` is
+generated as before. A strict reference, for example, keeps
 `z.intersection(BinaryRecord, z.object({ type: z.literal('Continuous') }))`,
 because the strict object rejects the tag there, while `.extend()` would accept
 it.

@@ -2,7 +2,13 @@ import type { JSONSchema } from '@utilize/json-schema';
 import { z } from 'zod';
 import { describe, expect, test } from 'vitest';
 
-import { compileToZod, generateCode, ts, typecheckModules } from './test-utils';
+import {
+	compileToZod,
+	generateCode,
+	schemaWithExtensions,
+	ts,
+	typecheckModules,
+} from './test-utils';
 
 /** A variant of an internally tagged enum as schemars writes it for draft-07. */
 function taggedReference(tag: string, definition: string, extra: JSONSchema = {}): JSONSchema {
@@ -363,6 +369,79 @@ describe('keep a plain union', () => {
 
 		expect(Root.safeParse({ constructor: 'b' }).success).toBe(true);
 		expect(Root.safeParse({}).success).toBe(false);
+	});
+});
+
+describe('the discriminator keyword', () => {
+	test('picks the tag when several properties tell the branches apart', async () => {
+		await expect(
+			generateCode({
+				discriminator: 'version',
+				oneOf: [
+					tagged('a', {
+						properties: { kind: { const: 'a' }, version: { const: 1 } },
+						required: ['kind', 'version'],
+					}),
+					tagged('b', {
+						properties: { kind: { const: 'b' }, version: { const: 2 } },
+						required: ['kind', 'version'],
+					}),
+				],
+			})
+		).resolves.toMatchCode(ts`
+      export const Root = z.discriminatedUnion('version', [
+        z.object({ kind: z.literal('a'), version: z.literal(1) }),
+        z.object({ kind: z.literal('b'), version: z.literal(2) }),
+      ]);
+      export type Root = z.infer<typeof Root>;
+    `);
+	});
+
+	test.each<[string, JSONSchema, unknown]>([
+		[
+			'branches share a tag value',
+			{
+				discriminator: 'kind',
+				oneOf: [
+					tagged('a', { properties: { kind: { const: 'a' }, size: { type: 'number' } } }),
+					tagged('a', { properties: { kind: { const: 'a' }, size: { type: 'string' } } }),
+				],
+			},
+			{ kind: 'a', size: 1 },
+		],
+		[
+			'a branch has no tag',
+			{ discriminator: 'kind', oneOf: [tagged('a'), { type: 'object', required: ['size'] }] },
+			{ size: 1 },
+		],
+		[
+			'a branch is checked by a refinement',
+			{ discriminator: 'kind', oneOf: [tagged('a', { minProperties: 2 }), tagged('b')] },
+			{ kind: 'a', size: 1 },
+		],
+		[
+			'the tag has a quote in its name',
+			{
+				discriminator: "it's",
+				oneOf: [
+					{ type: 'object', properties: { "it's": { const: 'a' } }, required: ["it's"] },
+					{ type: 'object', properties: { "it's": { const: 'b' } }, required: ["it's"] },
+				],
+			},
+			{ "it's": 'b' },
+		],
+		[
+			'it is an OpenAPI discriminator object',
+			schemaWithExtensions(
+				{ oneOf: [tagged('a'), tagged('b')] },
+				{ discriminator: { propertyName: 'kind' } }
+			),
+			{ kind: 'b' },
+		],
+	])('keeps a schema that loads when %s', async (_, schema, value) => {
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse(value).success).toBe(true);
 	});
 });
 
