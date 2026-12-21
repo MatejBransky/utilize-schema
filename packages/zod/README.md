@@ -139,7 +139,7 @@ await compile({
   works for files in one directory; prefer a package name or path alias.
 - `protoKeys` — whether `additionalProperties` and `patternProperties` check an
   own `__proto__` key of the input. Zod skips that key when it parses a record
-  or an object and leaves it out of the parsed value, so it can never reach
+  or a catchall and leaves it out of the parsed value, so it can never reach
   your code. `'ignore'` (default) leaves it to Zod, and a record stays
   `z.record(z.string(), …)`. `'validate'` checks the raw input first, as JSON
   Schema expects: each record and `.catchall()` is then wrapped in
@@ -203,14 +203,18 @@ value, such as `anyOf: [X, {}]`, is left out: it never rejects a value, so
 
 ### `__proto__` properties
 
-A `__proto__` property that your schema names is validated as an own property
-of the input: `required` and its value schema in `properties` are enforced,
-also for `const` and `enum` values. A `__proto__` key that only
-`additionalProperties` or `patternProperties` cover is checked only with
-`protoKeys: 'validate'`; by default Zod skips it. The parsed output never
-contains it, because Zod drops `__proto__` from parsed objects and records on
-purpose. Do not read a `__proto__` value from the result of `.parse()`; read it
-from the input you passed in.
+A `__proto__` property that your schema names in `properties` or `required` is
+validated as an own property of the input in both `protoKeys` modes: `required`,
+its value schema and any matching `patternProperties` or `additionalProperties`
+schema are enforced. The same goes for `const` and `enum` values. A
+`__proto__` key that only `additionalProperties` or `patternProperties` cover
+is checked only with `protoKeys: 'validate'`. By default it is left to Zod:
+records, catchalls and `patternProperties` skip it, while
+`additionalProperties: false` without `patternProperties` becomes a
+`z.strictObject`, which still rejects it as an unrecognized key. The parsed
+output never contains it, because Zod drops `__proto__` from parsed objects and
+records on purpose. Do not read a `__proto__` value from the result of
+`.parse()`; read it from the input you passed in.
 
 ## Naming
 

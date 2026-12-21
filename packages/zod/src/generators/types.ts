@@ -19,12 +19,12 @@ export type FormatMode = 'annotate' | 'assert';
 /**
  * How an own `__proto__` key in the input is checked against
  * `additionalProperties` and `patternProperties`. Zod skips that key when it
- * parses a record or an object and leaves it out of the parsed value.
+ * parses a record or a catchall and leaves it out of the parsed value.
  * `ignore` (the default) leaves it to Zod. `validate` checks the raw input
  * first, as JSON Schema expects, which wraps the schema in
  * `z.any().superRefine(…).pipe(…)` and makes its input type `any`. A
  * `__proto__` that the schema names in `properties` or `required` is always
- * checked.
+ * checked, against every keyword that applies to it.
  */
 export type ProtoKeys = 'ignore' | 'validate';
 
