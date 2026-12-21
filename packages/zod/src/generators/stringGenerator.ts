@@ -56,6 +56,15 @@ function resolveFormat(format: string, context: GeneratorContext) {
 		: undefined;
 }
 
+/**
+ * Whether the generator knows the format: every JSON Schema format, the Zod
+ * string formats `assert` validates, and the formats `formatMap` maps. These
+ * are the formats `assert` can turn into validation.
+ */
+export function isKnownFormat(format: string, context: GeneratorContext): boolean {
+	return hasFormatValidator(format) || ownValue(context.formatMap, format) !== undefined;
+}
+
 function formatExpression(format: string, context: GeneratorContext) {
 	const validationFormat =
 		format === 'hostname' &&

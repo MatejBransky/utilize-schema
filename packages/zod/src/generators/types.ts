@@ -10,11 +10,21 @@ import type { Dialect, ParsedJSONSchemaObject } from '@utilize/json-schema';
 export type FormatMap = Record<string, string>;
 
 /**
- * What `format` becomes in the generated code. `annotate` keeps it as
- * `.meta({ format })`, which is the JSON Schema default and the default here.
- * `assert` turns known formats into validation (`.iso.date()`, `url` patterns, …).
+ * What `format` becomes in the generated code. `assert` (the default) turns
+ * known formats into validation (`.iso.date()`, `url` patterns, …) and keeps
+ * `.meta({ format })`. `annotate` only keeps `.meta({ format })`, which is what
+ * JSON Schema itself does by default.
  */
 export type FormatMode = 'annotate' | 'assert';
+
+/**
+ * What happens to a `format` the generator does not know: one that is neither
+ * a JSON Schema format nor a Zod string format it can validate (`url`,
+ * `base64`, `cuid`, …) nor a key of `formatMap`. `annotate` (the default)
+ * keeps it as `.meta({ format })`; `drop` leaves it out, so number formats
+ * like `double` or `uint8` from schemars add no metadata.
+ */
+export type UnknownFormats = 'annotate' | 'drop';
 
 /**
  * How an own `__proto__` key in the input is checked against
@@ -36,6 +46,20 @@ export type ProtoKeys = 'ignore' | 'validate';
  */
 export type CustomSchemaResolver = (schema: ParsedJSONSchemaObject) => string | undefined;
 
+/**
+ * Options for one `generateSchema` call. Unlike the context, they do not reach
+ * the subschemas of the node.
+ */
+export type GenerateSchemaOptions = {
+	/**
+	 * Whether `format` goes into `.meta()`. Off for a copy of a node that the node
+	 * itself annotates (the branches of a type array, the siblings of a `$ref` or
+	 * combinator, the typed checks of a schema without `type`): the node carries
+	 * the format once, while a string copy still validates it.
+	 */
+	annotateFormat?: boolean;
+};
+
 export type GeneratorContext = {
 	/** $refs that must be emitted as `z.lazy()` because a getter cannot defer them. */
 	lazyRefs: Set<ParsedJSONSchemaObject>;
@@ -55,8 +79,10 @@ export type GeneratorContext = {
 	dialect: Dialect;
 	/** Maps a `format` to a Zod expression; it applies in both modes, other formats follow `formatMode`. */
 	formatMap?: FormatMap;
-	/** Whether `format` becomes a validation or only metadata. Defaults to `annotate`. */
+	/** Whether `format` becomes a validation or only metadata. Defaults to `assert`. */
 	formatMode?: FormatMode;
+	/** Whether a format the generator does not know stays metadata. Defaults to `annotate`. */
+	unknownFormats?: UnknownFormats;
 	/** Emits a caller-provided expression before the built-in generator runs. */
 	customSchemaResolver?: CustomSchemaResolver;
 	/** Whether `additionalProperties` and `patternProperties` check an own `__proto__` key. Defaults to `ignore`. */

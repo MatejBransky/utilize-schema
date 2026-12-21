@@ -21,9 +21,16 @@ import type {
 	FormatMode,
 	GeneratorContext,
 	ProtoKeys,
+	UnknownFormats,
 } from './generators/types';
 
-export type { CustomSchemaResolver, FormatMap, FormatMode, ProtoKeys } from './generators/types';
+export type {
+	CustomSchemaResolver,
+	FormatMap,
+	FormatMode,
+	ProtoKeys,
+	UnknownFormats,
+} from './generators/types';
 import { allocateName, mapDeclarationNames, resolveHoistedName, resolveName } from './resolveName';
 import type { CustomNameResolver, DeclarationNames, NameMapper } from './resolveName';
 import { isResolvedByCaller, NEWLINE, ts } from './utils';
@@ -49,6 +56,13 @@ export interface GenerateOptions {
 	 * `.meta({ format })`.
 	 */
 	formatMode?: FormatMode;
+	/**
+	 * What happens to a `format` the generator does not know, such as
+	 * schemars' `double` or `uint8`: `annotate` (default) keeps it as
+	 * `.meta({ format })`, `drop` leaves it out. JSON Schema formats, the Zod
+	 * string formats and the keys of `formatMap` are always kept.
+	 */
+	unknownFormats?: UnknownFormats;
 	/** Emits a caller-provided Zod expression for a matching schema node. */
 	customSchemaResolver?: CustomSchemaResolver;
 	/**
@@ -129,6 +143,7 @@ export function generate(root: ParsedJSONSchema, options: GenerateOptions = {}):
 		readOnlyKeyword: options.readOnlyKeyword,
 		formatMap: options.formatMap,
 		formatMode: options.formatMode,
+		unknownFormats: options.unknownFormats,
 		nameOf: (schema) => namesOf(schema).schema,
 		declarationOf: (schema) => copies.get(schema),
 		dialect: dialectOf(root),
@@ -203,6 +218,7 @@ function generatePrimitive(
 		readOnlyKeyword: options.readOnlyKeyword,
 		formatMap: options.formatMap,
 		formatMode: options.formatMode,
+		unknownFormats: options.unknownFormats,
 		nameOf: () => {
 			throw new Error('A primitive schema cannot reference another schema.');
 		},

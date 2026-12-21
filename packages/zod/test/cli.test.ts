@@ -235,6 +235,26 @@ describe('CLI path handling', () => {
 		expect(stderr()).toContain('--proto-keys');
 	});
 
+	test('--unknown-formats drop leaves out a format the generator does not know', async () => {
+		const schema = JSON.stringify({ type: 'number', format: 'double' });
+		const annotated = createIo(schema);
+		const dropped = createIo(schema);
+
+		expect(await run([], annotated.io)).toBe(0);
+		expect(await run(['--unknown-formats', 'drop'], dropped.io)).toBe(0);
+		expect(annotated.stdout()).toContain('export const Root = z.number().meta(');
+		expect(dropped.stdout()).toContain('export const Root = z.number();');
+	});
+
+	test('rejects an unknown --unknown-formats value', async () => {
+		const { io, stderr } = createIo(JSON.stringify({ type: 'string' }));
+
+		const exitCode = await run(['--unknown-formats', 'nope'], io);
+
+		expect(exitCode).toBe(1);
+		expect(stderr()).toContain('--unknown-formats');
+	});
+
 	test('detects the entrypoint through a symlink', async () => {
 		const directory = await makeDirectory();
 		const real = join(directory, 'real.mjs');

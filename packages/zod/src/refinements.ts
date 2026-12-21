@@ -8,11 +8,15 @@ import {
 } from '@utilize/json-schema';
 import type { ParsedJSONSchema, ParsedJSONSchemaObject } from '@utilize/json-schema';
 
-import type { GeneratorContext } from './generators/types';
+import type { GenerateSchemaOptions, GeneratorContext } from './generators/types';
 import { inferTypeKeywords } from './inferTypes';
 import { ts } from './utils';
 
-export type GenerateSubschema = (schema: ParsedJSONSchema, context: GeneratorContext) => string;
+export type GenerateSubschema = (
+	schema: ParsedJSONSchema,
+	context: GeneratorContext,
+	options?: GenerateSchemaOptions
+) => string;
 
 /**
  * Guards for the types `inferTypeKeywords` can infer. Keywords on an untyped
@@ -93,11 +97,17 @@ function appendImplicitTypeChecks(
 
 		checks.push(ts`{
       if (${typeGuards[implicitType]}) {
-        ${checkBlock(generate(typedSchema, context))}
+        ${checkBlock(generate(typedSchema, context, typedCopy))}
       }
     }`);
 	}
 }
+
+/**
+ * The typed copy only checks the value; the format stays on it for validation,
+ * but the whole schema already carries it as metadata.
+ */
+const typedCopy: GenerateSchemaOptions = { annotateFormat: false };
 
 function appendNotAndConditionalChecks(
 	checks: string[],

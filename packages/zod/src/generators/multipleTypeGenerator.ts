@@ -8,7 +8,9 @@ import { NEWLINE, ts } from '../utils';
 
 /**
  * `generateSchema` adds the metadata, the default and `.readonly()` to the
- * whole union, so the branch for each type must not repeat them.
+ * whole union, so the branch for each type must not repeat them. `format` is
+ * not listed: a string branch still needs it for validation, so the branches
+ * are generated with `annotateFormat: false` instead.
  */
 const withoutUnionAnnotations = {
 	$id: undefined,
@@ -30,7 +32,8 @@ export const multipleTypeGenerator: ExpressionGenerator = createGenerator<Multip
 		const subschemas = schema.type.map((type) =>
 			generateSchema(
 				withSourceMeta(schema, { ...schema, type, ...withoutUnionAnnotations }),
-				context
+				context,
+				{ annotateFormat: false }
 			)
 		);
 

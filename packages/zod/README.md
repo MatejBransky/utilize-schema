@@ -92,9 +92,10 @@ await compile({
 - `formatMode` — what `format` becomes in the generated code. `'assert'`
   (default) turns known formats into validation (`.iso.date()`, `url` patterns,
   RFC 3339 date-time and URI validators, …); `'annotate'` keeps `format` as
-  `.meta({ format })`. Unknown formats stay annotations in both modes. A format
-  that needs structural validation is imported once from
-  `@utilize/json-schema/formats` and reused by every property that uses it.
+  `.meta({ format })`. Unknown formats stay annotations in both modes (see
+  `unknownFormats` to drop them). A format that needs structural validation is
+  imported once from `@utilize/json-schema/formats` and reused by every
+  property that uses it.
   Validation follows the JSON Schema format definitions, so `time` requires an
   RFC 3339 offset and `uri`, `email` and `hostname` are stricter than their
   target helpers.
@@ -113,6 +114,13 @@ await compile({
   });
   ```
 
+- `unknownFormats` — what happens to a `format` the generator does not know.
+  `'annotate'` (default) keeps it as `.meta({ format })`; `'drop'` leaves it
+  out, so the number formats that schemars writes (`double`, `uint`, `int32`,
+  …) add no `.meta()`. A format counts as known when it is a JSON Schema format
+  (`date-time`, `email`, `uri`, `uuid`, …), one of the Zod string formats that
+  `formatMode: 'assert'` validates (`url`, `base64`, `cuid`, `ulid`, …) or a key
+  of `formatMap`; known formats are kept in both modes.
 - `customSchemaResolver(schema)` — return a Zod expression for a schema node,
   or `undefined` to let the generator handle it. It is called for every object
   node (including `$ref` nodes and the per-type copies of a `type` list, never
@@ -281,9 +289,10 @@ Input can be a file, a directory or a glob; JSON and YAML are supported. Output
 defaults to stdout. Every generated file starts with a "do not edit" banner
 (`--no-banner` omits it). Pass `--readonly` to map `readOnly: true` to
 `.readonly()`, `--runtime-import @utilize/zod/runtime` to import the
-`oneOf` helper instead of declaring it in every file, and
+`oneOf` helper instead of declaring it in every file,
 `--proto-keys validate` to check an own `__proto__` key against
-`additionalProperties` and `patternProperties`.
+`additionalProperties` and `patternProperties`, and `--unknown-formats drop` to
+leave formats the generator does not know out of `.meta()`.
 
 `--validate` checks each resolved document against the meta-schema of its
 dialect before generating; install `ajv` to use it (draft-04 schemas also
