@@ -89,6 +89,18 @@ void ok;
 void bad;
 `,
 	},
+	{
+		file: 'RecordInput.ts',
+		schema: { type: 'object', additionalProperties: { type: 'integer' } } satisfies JSONSchema,
+		options: {},
+		assertions: `
+const ok: z.input<typeof Root> = { a: 1 };
+// @ts-expect-error the input of a record is typed, not any
+const bad: z.input<typeof Root> = 'text';
+void ok;
+void bad;
+`,
+	},
 ];
 
 describe('annotations', () => {

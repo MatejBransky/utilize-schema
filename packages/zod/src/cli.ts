@@ -12,6 +12,7 @@ import type { CliFlagValues, CliIo, CliOptionsResult } from '@utilize/json-schem
 
 import { compileFile, compileSchema, withBanner } from './compile';
 import type { CompileSchemaOptions } from './compile';
+import type { ProtoKeys } from './generator';
 
 export { type CliIo, isEntrypoint };
 
@@ -34,6 +35,9 @@ Options:
   --runtime-import <module>
                         import the oneOf helper from this module
                         (e.g. @utilize/zod/runtime) instead of declaring it
+  --proto-keys <mode>   ignore (default) leaves an own __proto__ key to Zod,
+                        validate checks it against additionalProperties and
+                        patternProperties
   --no-banner           omit the generated-file banner
 ${dialectCliHelp}
 ${validationCliHelp}
@@ -43,12 +47,15 @@ ${validationCliHelp}
 const parseOptions = {
 	readonly: { type: 'boolean', default: false },
 	'runtime-import': { type: 'string' },
+	'proto-keys': { type: 'string', default: 'ignore' },
 	...formatAndDialectFlags,
 } as const;
 
+const PROTO_KEYS: readonly ProtoKeys[] = ['ignore', 'validate'];
+
 type CliOptions = Pick<
 	CompileSchemaOptions,
-	'readOnlyKeyword' | 'formatMode' | 'runtimeImport' | keyof DialectOptions
+	'readOnlyKeyword' | 'formatMode' | 'runtimeImport' | 'protoKeys' | keyof DialectOptions
 >;
 
 export async function run(
@@ -75,14 +82,25 @@ function readOptions(
 		return shared;
 	}
 
+	const protoKeys = values['proto-keys'];
+
+	if (!isProtoKeys(protoKeys)) {
+		return { ok: false, error: '--proto-keys must be "ignore" or "validate"' };
+	}
+
 	return {
 		ok: true,
 		options: {
 			readOnlyKeyword: values.readonly,
 			runtimeImport: values['runtime-import'],
+			protoKeys,
 			...shared.options,
 		},
 	};
+}
+
+function isProtoKeys(value: string): value is ProtoKeys {
+	return PROTO_KEYS.some((mode) => mode === value);
 }
 
 if (isEntrypoint(process.argv[1], import.meta.url)) {

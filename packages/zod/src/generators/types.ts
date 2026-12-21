@@ -17,6 +17,18 @@ export type FormatMap = Record<string, string>;
 export type FormatMode = 'annotate' | 'assert';
 
 /**
+ * How an own `__proto__` key in the input is checked against
+ * `additionalProperties` and `patternProperties`. Zod skips that key when it
+ * parses a record or a catchall and leaves it out of the parsed value.
+ * `ignore` (the default) leaves it to Zod. `validate` checks the raw input
+ * first, as JSON Schema expects, which wraps the schema in
+ * `z.any().superRefine(…).pipe(…)` and makes its input type `any`. A
+ * `__proto__` that the schema names in `properties` or `required` is always
+ * checked, against every keyword that applies to it.
+ */
+export type ProtoKeys = 'ignore' | 'validate';
+
+/**
  * Returns a Zod expression for a schema node, or `undefined` to use the
  * generator. Called for every object node, `$ref` nodes and generated copies
  * included, before `formatMap`. The expression replaces the whole node, so no
@@ -47,6 +59,8 @@ export type GeneratorContext = {
 	formatMode?: FormatMode;
 	/** Emits a caller-provided expression before the built-in generator runs. */
 	customSchemaResolver?: CustomSchemaResolver;
+	/** Whether `additionalProperties` and `patternProperties` check an own `__proto__` key. Defaults to `ignore`. */
+	protoKeys?: ProtoKeys;
 	/**
 	 * Local name of the imported validator for a format. Registered on first
 	 * use, so one format yields one import per file.

@@ -3,7 +3,7 @@ import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
 
 import { createGenerator } from './createGenerator';
 import type { ExpressionGenerator } from './createGenerator';
-import { protoInputCheck } from './protoProperty';
+import { protoInputCheck, validatesProtoKeys } from './protoProperty';
 
 import { ts } from '../utils';
 
@@ -28,9 +28,14 @@ export const recordGenerator: ExpressionGenerator = createGenerator<RecordSchema
 
 		const additionalProperties = generateSchema(schema.additionalProperties, context);
 
-		// `z.record` skips an own `__proto__` key, so validate it on the raw
-		// input. A value schema that accepts everything has nothing to check.
-		if (additionalProperties === 'z.unknown()' || additionalProperties === 'z.any()') {
+		// `z.record` skips an own `__proto__` key, so `protoKeys: 'validate'`
+		// checks it on the raw input. A value schema that accepts everything has
+		// nothing to check.
+		if (
+			!validatesProtoKeys(context) ||
+			additionalProperties === 'z.unknown()' ||
+			additionalProperties === 'z.any()'
+		) {
 			return ts`z.record(z.string(), ${additionalProperties})`;
 		}
 

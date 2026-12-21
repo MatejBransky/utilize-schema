@@ -17,6 +17,12 @@ interface ParityCase {
 	invalid: unknown[];
 }
 
+/**
+ * Effect validates an own `__proto__` key like any other key, while Zod skips
+ * it unless the generator is asked to check it.
+ */
+const ZOD_PROTO_KEYS = 'validate';
+
 function schemaFixture(schema: TestSchema): TestSchema {
 	return schema;
 }
@@ -657,7 +663,7 @@ async function loadRoot(
 		});
 		const code =
 			target === 'zod'
-				? generateZod(root, { importZod: true, formatMode })
+				? generateZod(root, { importZod: true, formatMode, protoKeys: ZOD_PROTO_KEYS })
 				: generate(root, { importEffect: true, formatMode });
 
 		await writeFile(file, code);

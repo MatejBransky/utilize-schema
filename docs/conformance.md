@@ -26,8 +26,10 @@ draft-04, draft-06 and draft-07 case in the pinned suite (`e2a68a1`):
 | **Total** | **1,514 / 1,609** | **1,510 / 1,609** |
 
 Format cases run in the mode they are tagged for: `format-annotation` with
-`formatMode: 'annotate'`, `format-assertion` with `formatMode: 'assert'`. Cases
-that need external schemas are served from memory through `externalSchemas`.
+`formatMode: 'annotate'`, `format-assertion` with `formatMode: 'assert'`. Zod
+runs with `protoKeys: 'validate'`, so an own `__proto__` key is checked against
+`additionalProperties` and `patternProperties` like any other key. Cases that
+need external schemas are served from memory through `externalSchemas`.
 
 The remaining gaps are dynamic/recursive references, full `unevaluated*`
 annotation propagation, and a few vocabulary/annotation cases.

@@ -20,7 +20,7 @@ import type { CustomSchemaResolver, FormatMap, FormatMode } from '../src/generat
 /** Generator options a test can override; the rest keep their test defaults. */
 export type TestGenerateOptions = Pick<
 	GenerateOptions,
-	'schemaName' | 'typeName' | 'runtimeImport'
+	'schemaName' | 'typeName' | 'runtimeImport' | 'protoKeys'
 >;
 
 export { ts };
@@ -121,6 +121,7 @@ export async function generateCode(
 		formatMode: options?.formatMode,
 		customSchemaResolver: options?.customSchemaResolver,
 		runtimeImport: options?.runtimeImport,
+		protoKeys: options?.protoKeys,
 	});
 	return formatSource(code);
 }

@@ -261,6 +261,8 @@ describe('sibling constraints on literals', () => {
 });
 
 describe('a __proto__ property', () => {
+	const validateProtoKeys = { protoKeys: 'validate' } as const;
+
 	test('is validated and required', async () => {
 		const Root = await compileToZod({
 			type: 'object',
@@ -319,33 +321,42 @@ describe('a __proto__ property', () => {
 	});
 
 	test('is validated by a matching patternProperties', async () => {
-		const Root = await compileToZod({
-			type: 'object',
-			patternProperties: { '^__': { type: 'number' } },
-		});
+		const Root = await compileToZod(
+			{
+				type: 'object',
+				patternProperties: { '^__': { type: 'number' } },
+			},
+			validateProtoKeys
+		);
 
 		expect(Root.safeParse(JSON.parse('{ "__proto__": 12 }')).success).toBe(true);
 		expect(Root.safeParse(JSON.parse('{ "__proto__": "text" }')).success).toBe(false);
 	});
 
 	test('uses additionalProperties when no pattern matches', async () => {
-		const Root = await compileToZod({
-			type: 'object',
-			properties: { name: { type: 'string' } },
-			patternProperties: { '^x_': { type: 'number' } },
-			additionalProperties: { type: 'boolean' },
-		});
+		const Root = await compileToZod(
+			{
+				type: 'object',
+				properties: { name: { type: 'string' } },
+				patternProperties: { '^x_': { type: 'number' } },
+				additionalProperties: { type: 'boolean' },
+			},
+			validateProtoKeys
+		);
 
 		expect(Root.safeParse(JSON.parse('{ "name": "a", "__proto__": true }')).success).toBe(true);
 		expect(Root.safeParse(JSON.parse('{ "name": "a", "__proto__": 12 }')).success).toBe(false);
 	});
 
 	test('is rejected by additionalProperties: false when patterns exist', async () => {
-		const Root = await compileToZod({
-			type: 'object',
-			patternProperties: { '^x_': { type: 'number' } },
-			additionalProperties: false,
-		});
+		const Root = await compileToZod(
+			{
+				type: 'object',
+				patternProperties: { '^x_': { type: 'number' } },
+				additionalProperties: false,
+			},
+			validateProtoKeys
+		);
 
 		expect(Root.safeParse({ x_a: 1 }).success).toBe(true);
 		expect(Root.safeParse(JSON.parse('{ "__proto__": 12 }')).success).toBe(false);
@@ -373,10 +384,13 @@ describe('a __proto__ property', () => {
 	});
 
 	test('is validated by a typed additionalProperties', async () => {
-		const Root = await compileToZod({
-			type: 'object',
-			additionalProperties: { type: 'number' },
-		});
+		const Root = await compileToZod(
+			{
+				type: 'object',
+				additionalProperties: { type: 'number' },
+			},
+			validateProtoKeys
+		);
 
 		expect(Root.safeParse(JSON.parse('{ "__proto__": 12 }')).success).toBe(true);
 		expect(Root.safeParse(JSON.parse('{ "__proto__": "text" }')).success).toBe(false);

@@ -6,6 +6,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { compile, compileSchema } from '../src';
 
+const recordSchema = { type: 'object', additionalProperties: { type: 'integer' } };
+const PROTO_CHECK = "Object.getOwnPropertyDescriptor(value, '__proto__')";
+
 const directories: string[] = [];
 
 async function makeDirectory() {
@@ -116,5 +119,19 @@ describe('compile', () => {
 		expect(await readFile(join(directory, 'schema.generated.ts'), 'utf8')).toContain(
 			'z.coerce.date()'
 		);
+	});
+
+	test('passes protoKeys to the generator', async () => {
+		vi.spyOn(console, 'log').mockImplementation(() => {});
+		const directory = await makeDirectory();
+		await writeFile(join(directory, 'schema.json'), JSON.stringify(recordSchema));
+
+		await compile({ input: 'schema.json', cwd: directory });
+		const ignored = await readFile(join(directory, 'schema.generated.ts'), 'utf8');
+		await compile({ input: 'schema.json', cwd: directory, protoKeys: 'validate' });
+		const validated = await readFile(join(directory, 'schema.generated.ts'), 'utf8');
+
+		expect(ignored).not.toContain(PROTO_CHECK);
+		expect(validated).toContain(PROTO_CHECK);
 	});
 });

@@ -23,6 +23,9 @@ const { knownFailures } = await import(
 	pathToFileURL(join(root, 'packages/zod/test/suite/knownFailures.ts')).href
 );
 
+// Same as `test/suite/compile.ts`: the suite measures full conformance.
+const SUITE_PROTO_KEYS = 'validate';
+
 console.log = () => {};
 console.warn = () => {};
 
@@ -48,6 +51,7 @@ async function compileForDialect(testCase, dialect) {
 	const code = generate(parsedRoot, {
 		importZod: false,
 		formatMode: formatModeFor(testCase),
+		protoKeys: SUITE_PROTO_KEYS,
 		customNameResolver: nameRootSchema,
 	});
 
@@ -60,7 +64,11 @@ async function compile(schema, externalSchemas) {
 		fileName: 'Root.json',
 		externalSchemas,
 	});
-	const code = generate(parsedRoot, { importZod: false, customNameResolver: nameRootSchema });
+	const code = generate(parsedRoot, {
+		importZod: false,
+		protoKeys: SUITE_PROTO_KEYS,
+		customNameResolver: nameRootSchema,
+	});
 
 	return evaluateGeneratedCode(code, { z });
 }
