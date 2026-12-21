@@ -3,6 +3,7 @@ import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
 
 import { createGenerator } from './createGenerator';
 import type { ExpressionGenerator } from './createGenerator';
+import { hasPatterns } from './objectGenerator';
 import { protoInputCheck, validatesProtoKeys } from './protoProperty';
 
 import { ts } from '../utils';
@@ -12,20 +13,14 @@ export type RecordSchema = ParsedJSONSchemaObject & {
 };
 
 export const recordGenerator: ExpressionGenerator = createGenerator<RecordSchema>(
-	(schema): schema is RecordSchema => {
-		if (
-			!schema.properties &&
-			!schema.required?.length &&
-			isPlainObject(schema.additionalProperties)
-		) {
-			return true;
-		}
-
-		return false;
-	},
+	// A key that matches a pattern is validated by the pattern instead of
+	// `additionalProperties`, which `z.record` cannot express.
+	(schema): schema is RecordSchema =>
+		!schema.properties &&
+		!schema.required?.length &&
+		!hasPatterns(schema) &&
+		isPlainObject(schema.additionalProperties),
 	(schema, context, { generateSchema }) => {
-		// TODO: handle patternProperties
-
 		const additionalProperties = generateSchema(schema.additionalProperties, context);
 
 		// `z.record` skips an own `__proto__` key, so `protoKeys: 'validate'`

@@ -294,7 +294,7 @@ function additionalPropertiesSchema(schema: ParsedJSONSchemaObject): ParsedJSONS
 	return isSchemaObject<ParsedJSONSchemaObject>(additionalProperties) ? [additionalProperties] : [];
 }
 
-function hasPatterns(schema: ParsedJSONSchemaObject): boolean {
+export function hasPatterns(schema: ParsedJSONSchemaObject): boolean {
 	return Object.keys(schema.patternProperties ?? {}).length > 0;
 }
 
