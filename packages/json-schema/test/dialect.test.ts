@@ -192,6 +192,37 @@ describe('prepareSchema', () => {
 		expect(schema).not.toHaveProperty('required');
 	});
 
+	test('accepts the draft-03 boolean exclusive bounds as valid', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'number',
+			minimum: 5,
+			exclusiveMinimum: true,
+			maximum: 10,
+			exclusiveMaximum: false,
+		};
+		const issues: DialectIssue[] = [];
+
+		expect(() => prepareSchema(structuredClone(schema), { keywordPolicy: 'error' })).not.toThrow();
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues).toEqual([]);
+		expect(schema).toMatchObject({ minimum: 5, exclusiveMinimum: 5, maximum: 10 });
+		expect(schema).not.toHaveProperty('exclusiveMaximum');
+	});
+
+	test('reports a numeric exclusive bound in draft-03', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'number',
+			exclusiveMinimum: 5,
+		};
+
+		expect(() => prepareSchema(schema, { keywordPolicy: 'error' })).toThrow(
+			'"exclusiveMinimum" must be a boolean in draft-03.'
+		);
+	});
+
 	test('normalizes a draft-03 type union with schemas', () => {
 		const schema = {
 			$schema: 'http://json-schema.org/draft-03/schema#',

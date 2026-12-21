@@ -274,3 +274,17 @@ describe('draft-03 required', () => {
 		expect(Root.safeParse({}).success).toBe(false);
 	});
 });
+
+describe('draft-03 exclusive bounds', () => {
+	test('applies a boolean exclusiveMinimum with keywordPolicy error', async () => {
+		const schema = schemaWithExtensions(
+			{ $schema: draft03, type: 'number', minimum: 5 },
+			{ exclusiveMinimum: true }
+		);
+
+		const Root = await compileToZod(schema, { keywordPolicy: 'error' });
+
+		expect(Root.safeParse(6).success).toBe(true);
+		expect(Root.safeParse(5).success).toBe(false);
+	});
+});

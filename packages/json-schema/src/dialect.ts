@@ -16,7 +16,7 @@ export interface Dialect {
 	readonly definitions: 'definitions' | '$defs';
 	/** How a tuple is expressed. */
 	readonly tuple: 'items' | 'prefixItems';
-	/** draft-04 uses boolean flags, draft-06+ numeric bounds. */
+	/** draft-03 and draft-04 use boolean flags, draft-06+ numeric bounds. */
 	readonly exclusiveBounds: 'boolean' | 'numeric';
 	/** Whether keywords next to `$ref` apply. */
 	readonly refSiblings: 'ignore' | 'apply';
@@ -277,7 +277,7 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 		uris: ['http://json-schema.org/draft-03/schema#', 'https://json-schema.org/draft-03/schema'],
 		definitions: 'definitions',
 		tuple: 'items',
-		exclusiveBounds: 'numeric',
+		exclusiveBounds: 'boolean',
 		refSiblings: 'ignore',
 		dependencies: 'dependencies',
 		containsCount: false,
