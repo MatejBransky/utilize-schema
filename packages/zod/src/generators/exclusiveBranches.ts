@@ -109,8 +109,14 @@ function shapeOf(
 		values: valuesOf(schema, dialect),
 		types,
 		...required,
-		allowsKey: closedKeys(schema),
+		// Object keywords on a branch that accepts no objects are never
+		// generated, so their patterns need not even compile.
+		allowsKey: acceptsObjects(types) ? closedKeys(schema) : undefined,
 	};
+}
+
+function acceptsObjects(types: JSONSchemaTypeName[] | undefined): boolean {
+	return types === undefined || types.includes('object');
 }
 
 function canDescribeShape(

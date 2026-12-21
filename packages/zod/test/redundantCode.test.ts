@@ -437,6 +437,20 @@ describe('a oneOf whose branches cannot match the same value', () => {
 		expect(Root.safeParse({ a: 'x' }).success).toBe(false);
 	});
 
+	test('ignores patternProperties on a branch that accepts no objects', async () => {
+		await expect(
+			generateCode({
+				oneOf: [
+					proxyVariant('socks'),
+					{ type: 'string', additionalProperties: false, patternProperties: { '[': {} } },
+				],
+			})
+		).toMatchCode(ts`
+			export const Root = z.union([z.strictObject({ socks: z.string() }), z.string()]);
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
 	test('the union of strict objects accepts exactly one variant', async () => {
 		const Root = await compileToZod(proxy);
 
