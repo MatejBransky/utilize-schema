@@ -51,9 +51,10 @@ const internalFormatNames: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Formats draft-02 and draft-03 define that later drafts renamed, dropped or
- * redefined. `color` and `time` only carry these rules before draft-04: from
- * draft-04 on `color` is unknown and `time` is the RFC 3339 time with an offset.
+ * Formats draft-01 to draft-03 define that later drafts renamed, dropped or
+ * redefined; draft-01 and draft-02 define the same set. `color` and `time` only
+ * carry these rules before draft-04: from draft-04 on `color` is unknown and
+ * `time` is the RFC 3339 time with an offset.
  */
 const draft02FormatNames: ReadonlyMap<string, string> = new Map([
 	['ip-address', 'ipv4'],
@@ -68,6 +69,7 @@ const draft03FormatNames: ReadonlyMap<string, string> = new Map([
 ]);
 
 const legacyFormatNames: Partial<Record<DialectId, ReadonlyMap<string, string>>> = {
+	'draft-01': draft02FormatNames,
 	'draft-02': draft02FormatNames,
 	'draft-03': draft03FormatNames,
 };

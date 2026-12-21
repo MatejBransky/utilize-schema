@@ -82,8 +82,8 @@ replaced:
 | `divisibleBy` (draft-02 only)                       | `multipleOf`                                     |
 
 The `extends`, `disallow`, `id` and schema-valued `type` spellings behave as in
-draft-03. Draft-02 also shares the `ip-address`, `time` and `color` formats with
-draft-03; it has no `host-name` format, which draft-03 added.
+draft-03, and so do the `ip-address`, `time` and `color` formats. Neither draft
+has a `host-name` format; draft-03 added it.
 Draft-01 has a `maxDecimal` keyword with no equivalent in any generator, so the
 parser rejects it instead of ignoring it and generating a looser validator.
 

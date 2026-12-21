@@ -390,14 +390,15 @@ describe('draft-01 and draft-02', () => {
 	});
 
 	test.each([
-		['time', '08:30:06', '08:30:06Z'],
-		['ip-address', '192.168.0.1', '::1'],
-		['color', '#fff', 'rgb(0, 0, 0)'],
-	])('validates %s with the draft-02 meaning', async (format, valid, invalid) => {
-		const Root = await compileToZod(
-			{ $schema: draft02, type: 'string', format },
-			{ formatMode: 'assert' }
-		);
+		['draft-01', 'time', '08:30:06', '08:30:06Z'],
+		['draft-01', 'ip-address', '192.168.0.1', '::1'],
+		['draft-01', 'color', '#fff', 'rgb(0, 0, 0)'],
+		['draft-02', 'time', '08:30:06', '08:30:06Z'],
+		['draft-02', 'ip-address', '192.168.0.1', '::1'],
+		['draft-02', 'color', '#fff', 'rgb(0, 0, 0)'],
+	])('%s validates %s with its legacy meaning', async (draft, format, valid, invalid) => {
+		const $schema = `http://json-schema.org/${draft}/schema#`;
+		const Root = await compileToZod({ $schema, type: 'string', format }, { formatMode: 'assert' });
 
 		expect(Root.safeParse(valid).success).toBe(true);
 		expect(Root.safeParse(invalid).success).toBe(false);
