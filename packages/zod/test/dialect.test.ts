@@ -1,4 +1,4 @@
-import type { JSONSchema } from '@utilize/json-schema';
+import type { DialectIssue, JSONSchema } from '@utilize/json-schema';
 import { describe, expect, test } from 'vitest';
 
 import { compileToZod, generateCode, schemaWithExtensions } from './test-utils';
@@ -324,6 +324,34 @@ describe('draft-01 and draft-02', () => {
 		expect(Root.safeParse({ name: 'a' }).success).toBe(true);
 		expect(Root.safeParse({ name: 'a', nickname: 'b' }).success).toBe(true);
 		expect(Root.safeParse({ nickname: 'b' }).success).toBe(false);
+	});
+
+	test('draft-01 ignores uniqueItems, which draft-02 added', async () => {
+		const schema = { type: 'array', uniqueItems: true } satisfies JSONSchema;
+		const issues: DialectIssue[] = [];
+
+		const Draft01 = await compileToZod(
+			{ $schema: draft01, ...schema },
+			{ onDialectIssue: (issue) => issues.push(issue) }
+		);
+		const Draft02 = await compileToZod({ $schema: draft02, ...schema });
+
+		expect(Draft01.safeParse([1, 1]).success).toBe(true);
+		expect(Draft02.safeParse([1, 1]).success).toBe(false);
+		expect(issues).toEqual([expect.objectContaining({ keyword: 'uniqueItems' })]);
+	});
+
+	test('draft-01 ignores uniqueItems inside extends and untyped schemas', async () => {
+		const Root = await compileToZod({
+			$schema: draft01,
+			type: 'object',
+			properties: {
+				extended: schemaWithExtensions({ type: 'array' }, { extends: { uniqueItems: true } }),
+				untyped: { uniqueItems: true },
+			},
+		});
+
+		expect(Root.safeParse({ extended: [1, 1], untyped: [1, 1] }).success).toBe(true);
 	});
 
 	test('draft-02 requires adds a property dependency', async () => {

@@ -55,7 +55,7 @@ function arrayChecks(schema: ParsedJSONSchemaObject, context: Context): string[]
 	if (typeof schema.maxItems === 'number') {
 		checks.push(`Schema.isMaxLength(${schema.maxItems})`);
 	}
-	if (schema.uniqueItems === true) {
+	if (schema.uniqueItems === true && isKeywordApplicable(dialect, 'uniqueItems')) {
 		checks.push('Schema.isUnique()');
 	}
 

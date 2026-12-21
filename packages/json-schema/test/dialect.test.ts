@@ -535,6 +535,31 @@ describe('prepareSchema', () => {
 		).toThrow(/"maxDecimal" is not supported/);
 	});
 
+	test('reports draft-01 uniqueItems, which draft-02 added', () => {
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(
+			{ $schema: 'http://json-schema.org/draft-01/schema#', type: 'array', uniqueItems: true },
+			{ onDialectIssue: (issue) => issues.push(issue) }
+		);
+
+		expect(issues).toEqual([
+			expect.objectContaining({
+				keyword: 'uniqueItems',
+				message: '"uniqueItems" is not part of draft-01.',
+			}),
+		]);
+	});
+
+	test('accepts uniqueItems from draft-02 on', () => {
+		expect(() =>
+			prepareSchema(
+				{ $schema: 'http://json-schema.org/draft-02/schema#', type: 'array', uniqueItems: true },
+				{ keywordPolicy: 'error' }
+			)
+		).not.toThrow();
+	});
+
 	test('visits a shared schema node only once', () => {
 		const shared = { type: 'array', prefixItems: [{ type: 'string' }] };
 		const schema = {

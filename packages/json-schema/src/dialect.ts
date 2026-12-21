@@ -184,6 +184,11 @@ const LEGACY_INPUT_KEYWORDS = [
 	'contentEncoding',
 ] as const;
 
+const DRAFT_01_INPUT_KEYWORDS = new Set<string>([
+	...LEGACY_INPUT_KEYWORDS,
+	'maxDecimal',
+]);
+
 const DRAFT_02_INPUT_KEYWORDS = new Set<string>([
 	...LEGACY_INPUT_KEYWORDS,
 	'uniqueItems',
@@ -227,9 +232,10 @@ const DRAFT_03_INPUT_KEYWORDS = new Set<string>([
  * `minimumCanEqual` and `maximumCanEqual` into the keywords the generators
  * read, so the modern names have to stay applicable too. `maxDecimal` stays
  * listed because it is valid in the dialect and rejected with a clear error.
+ * `uniqueItems` is left out because draft-02 added it.
  */
 const DRAFT_01_KEYWORDS = new Set<string>([
-	...BASE_KEYWORDS,
+	...BASE_KEYWORDS.filter((keyword) => keyword !== 'uniqueItems'),
 	'id',
 	'definitions',
 	'dependencies',
@@ -411,6 +417,7 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 		containsCount: false,
 		unevaluated: false,
 		keywords: DRAFT_01_KEYWORDS,
+		inputKeywords: DRAFT_01_INPUT_KEYWORDS,
 	},
 	'draft-02': {
 		id: 'draft-02',

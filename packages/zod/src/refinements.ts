@@ -50,7 +50,7 @@ export function applyRefinements(
 	appendImplicitTypeChecks(checks, schema, context, generate);
 	appendNotAndConditionalChecks(checks, schema, contextType, context, generate);
 	appendContainsCheck(checks, schema, context, generate);
-	appendSizeChecks(checks, schema);
+	appendSizeChecks(checks, schema, context);
 	appendPropertyNamesCheck(checks, schema, context, generate);
 	appendDependencyChecks(checks, schema, context, generate);
 
@@ -215,8 +215,12 @@ function appendContainsCheck(
 	}
 }
 
-function appendSizeChecks(checks: string[], schema: ParsedJSONSchemaObject): void {
-	if (schema.uniqueItems === true) {
+function appendSizeChecks(
+	checks: string[],
+	schema: ParsedJSONSchemaObject,
+	context: GeneratorContext
+): void {
+	if (schema.uniqueItems === true && isKeywordApplicable(context.dialect, 'uniqueItems')) {
 		checks.push(ts`{
       if (Array.isArray(value)) {
         const seen = new Set(

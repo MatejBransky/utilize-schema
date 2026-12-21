@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import type { DialectIssue } from '@utilize/json-schema';
 
 import { compile, compileToSchema, decode, ts } from './test-utils';
 import type { TestSchema } from './test-utils';
@@ -231,6 +232,36 @@ describe('draft-01 and draft-02', () => {
 		expect(decode(Root, { name: 'a' })).toEqual({ name: 'a' });
 		expect(decode(Root, { name: 'a', nickname: 'b' })).toEqual({ name: 'a', nickname: 'b' });
 		expect(decode(Root, { nickname: 'b' })).toBeUndefined();
+	});
+
+	test('draft-01 ignores uniqueItems, which draft-02 added', async () => {
+		const schema = { type: 'array', uniqueItems: true } satisfies TestSchema;
+		const issues: DialectIssue[] = [];
+
+		const Draft01 = await compileToSchema(
+			{ $schema: draft01, ...schema },
+			{ onDialectIssue: (issue) => issues.push(issue) }
+		);
+		const Draft02 = await compileToSchema({ $schema: draft02, ...schema });
+
+		expect(decode(Draft01, [1, 1])).toEqual([1, 1]);
+		expect(decode(Draft02, [1, 1])).toBeUndefined();
+		expect(issues).toEqual([expect.objectContaining({ keyword: 'uniqueItems' })]);
+	});
+
+	test('draft-01 ignores uniqueItems inside extends and untyped schemas', async () => {
+		const extended: TestSchema & { extends: TestSchema } = {
+			type: 'array',
+			extends: { uniqueItems: true },
+		};
+		const Root = await compileToSchema({
+			$schema: draft01,
+			type: 'object',
+			properties: { extended, untyped: { uniqueItems: true } },
+		} satisfies TestSchema);
+		const value = { extended: [1, 1], untyped: [1, 1] };
+
+		expect(decode(Root, value)).toEqual(value);
 	});
 
 	test('draft-02 requires adds a property dependency', async () => {
