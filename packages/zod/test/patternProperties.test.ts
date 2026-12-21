@@ -197,6 +197,32 @@ describe('a single pattern with additionalProperties: false', () => {
 		expect(Root.safeParse({ 'x-a': { other: {} } }).success).toBe(false);
 	});
 
+	// The record evaluates its value schema when the module loads, so a
+	// recursive pattern in a property needs a getter to defer the reference.
+	test.each([
+		['a property', (record: JSONSchema): JSONSchema => record, (value: object) => value],
+		[
+			'the items of a property',
+			(record: JSONSchema): JSONSchema => ({ type: 'array', items: record }),
+			(value: object) => [value],
+		],
+	])('parses a recursive pattern value in %s', async (_, wrapSchema, wrapValue) => {
+		const Root = await compileToZod({
+			type: 'object',
+			properties: {
+				children: wrapSchema({
+					type: 'object',
+					patternProperties: { '^x-': { $ref: '#' } },
+					additionalProperties: false,
+				}),
+			},
+		});
+		const tree = { children: wrapValue({ 'x-a': { children: wrapValue({}) } }) };
+
+		expect(Root.parse(tree)).toEqual(tree);
+		expect(Root.safeParse({ children: wrapValue({ 'x-a': { children: 1 } }) }).success).toBe(false);
+	});
+
 	test('infers the value type of the pattern', async () => {
 		await typecheckModules({
 			Refs: `${await generateCode(refsSchema, { importZod: true })}

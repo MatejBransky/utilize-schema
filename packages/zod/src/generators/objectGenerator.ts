@@ -442,6 +442,9 @@ function containsCircularRef(
 function subschemasOf(schema: ParsedJSONSchemaObject): ParsedJSONSchemaObject[] {
 	return [
 		Object.values(schema.properties ?? {}),
+		// The record form reads its pattern schema when the module loads. Other
+		// patterns are parsed in a refinement, after every declaration exists.
+		singlePatternOf(schema)?.[1],
 		schema.additionalProperties,
 		schema.items,
 		schema.additionalItems,
