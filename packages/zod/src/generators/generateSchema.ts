@@ -134,7 +134,7 @@ function generateCore(schema: ParsedJSONSchemaObject, context: GeneratorContext)
 			const rest = refSiblingConstraints(schema);
 
 			if (rest) {
-				return ts`z.intersection(${reference},${NEWLINE}${generateSchema(rest, context)})`;
+				return ts`z.intersection(${reference},${NEWLINE}${generateSchema(rest, context, siblingPart)})`;
 			}
 		}
 
@@ -146,12 +146,21 @@ function generateCore(schema: ParsedJSONSchemaObject, context: GeneratorContext)
 	if (parts) {
 		return ts`z.intersection(${generateCore(parts.main, context)},${NEWLINE}${generateSchema(
 			parts.rest,
-			context
+			context,
+			siblingPart
 		)})`;
 	}
 
 	return selectGenerator(schema, context.dialect).generate(schema, context, recursion);
 }
+
+/**
+ * The siblings of a `$ref` or combinator are a copy of the same node, whose
+ * format `applySchemaDecorators` already annotates on the intersection. The
+ * other annotations are removed from the copy, but `format` must stay because
+ * it can validate.
+ */
+const siblingPart: GenerateSchemaOptions = { annotateFormat: false };
 
 function withMetadata(
 	expression: string,

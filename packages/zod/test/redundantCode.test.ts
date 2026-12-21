@@ -162,6 +162,82 @@ describe('a type array with annotations', () => {
 	});
 });
 
+describe('a format next to keywords generated as an intersection', () => {
+	test('puts the format of a type array next to an enum on the outer schema only', async () => {
+		await expect(generateCode({ type: ['string', 'null'], enum: ['a', null], format: 'uint' }))
+			.toMatchCode(ts`
+			export const Root = z
+				.intersection(z.literal(['a', null]), z.union([z.string(), z.null()]))
+				.meta({ format: 'uint' });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('puts the format next to an allOf on the outer schema only', async () => {
+		await expect(generateCode({ allOf: [{ minimum: 0 }], type: 'number', format: 'double' }))
+			.toMatchCode(ts`
+			export const Root = z
+				.intersection(
+					z
+						.any()
+						.superRefine((value, ctx) => {
+							{
+								if (typeof value === 'number') {
+									const result = z.number().min(0).safeParse(value);
+
+									if (!result.success) {
+										for (const issue of result.error.issues) {
+											ctx.addIssue({ code: 'custom', message: issue.message, path: [...issue.path] });
+										}
+									}
+								}
+							}
+						})
+						.pipe(z.unknown()),
+					z.number()
+				)
+				.meta({ format: 'double' });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('puts the format next to an applied $ref on the outer schema only', async () => {
+		await expect(
+			generateCode({
+				$schema: 'https://json-schema.org/draft/2020-12/schema',
+				$defs: { Text: { type: 'string' } },
+				$ref: '#/$defs/Text',
+				type: ['string', 'null'],
+				format: 'email',
+			})
+		).toMatchCode(ts`
+			import { formatEmail } from '@utilize/json-schema/formats';
+
+			export const Text = z.string();
+			export type Text = z.infer<typeof Text>;
+
+			export const Root = z
+				.intersection(
+					Text,
+					z.union([z.string().refine(formatEmail, { message: 'Invalid email' }), z.null()])
+				)
+				.meta({ format: 'email' });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('still validates the format in the intersection', async () => {
+		const Root = await compileToZod(
+			{ allOf: [{ minLength: 1 }], type: ['string', 'null'], format: 'email' },
+			{ formatMode: 'assert' }
+		);
+
+		expect(Root.safeParse('a@example.com').success).toBe(true);
+		expect(Root.safeParse(null).success).toBe(true);
+		expect(Root.safeParse('not an email').success).toBe(false);
+	});
+});
+
 describe('an anyOf with a branch that accepts every value', () => {
 	const tagged: JSONSchema = {
 		oneOf: [
