@@ -80,6 +80,16 @@ const hoistedCycleSchema: JSONSchema = {
 	required: ['name'],
 };
 
+/** The value type of the recursive schema refers to a hoisted schema outside the cycle. */
+const cycleThroughHoistedSchema: JSONSchema = {
+	type: 'object',
+	properties: {
+		start: { type: 'object', properties: { x: { type: 'number' } } },
+		end: { type: 'object', properties: { x: { type: 'number' } } },
+		next: { $ref: '#' },
+	},
+};
+
 /** The hoisted arrays sit in records, so the cycle is broken with `z.lazy()`. */
 const hoistedLazyCycleSchema: JSONSchema = {
 	type: 'array',
@@ -315,6 +325,7 @@ describe('generated recursive schemas type-check', () => {
 				'RefWithAppliedCombinator.ts': refWithAppliedCombinatorSchema,
 				'HoistedCycle.ts': hoistedCycleSchema,
 				'HoistedLazyCycle.ts': hoistedLazyCycleSchema,
+				'CycleThroughHoisted.ts': cycleThroughHoistedSchema,
 				'TypelessRootPointer.ts': {
 					properties: { foo: { $ref: '#' } },
 					additionalProperties: false,
@@ -335,6 +346,7 @@ describe('generated recursive schemas type-check', () => {
 					'Tree.ts': treeSchema,
 					'MutualDefs.ts': mutualDefsSchema,
 					'AllOf.ts': allOfSchema,
+					'CycleThroughHoisted.ts': cycleThroughHoistedSchema,
 				},
 				{ schemaName: (name) => `${name}Schema` }
 			)
@@ -468,6 +480,7 @@ async function typeCheck(schemas: Record<string, JSONSchema>, options: TestCompi
 					'--ignoreConfig',
 					'--noEmit',
 					'--strict',
+					'--noUnusedLocals',
 					'--skipLibCheck',
 					'--module',
 					'esnext',

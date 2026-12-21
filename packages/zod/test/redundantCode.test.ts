@@ -372,8 +372,7 @@ describe('an inline subschema repeated without a named schema', () => {
 				properties: { start: structuredClone(point), end: structuredClone(point) },
 			})
 		).toMatchCode(ts`
-			export const Start = z.object({ x: z.number(), y: z.number() });
-			export type Start = z.infer<typeof Start>;
+			const Start = z.object({ x: z.number(), y: z.number() });
 
 			export const Root = z.object({ start: Start.optional(), end: Start.optional() });
 			export type Root = z.infer<typeof Root>;
@@ -402,8 +401,7 @@ describe('an inline subschema repeated without a named schema', () => {
 				},
 			})
 		).toMatchCode(ts`
-			export const Position = z.object({ x: z.number(), y: z.number() });
-			export type Position = z.infer<typeof Position>;
+			const Position = z.object({ x: z.number(), y: z.number() });
 
 			export const B = z.object({ location: Position.optional() });
 			export type B = z.infer<typeof B>;
@@ -423,7 +421,7 @@ describe('an inline subschema repeated without a named schema', () => {
 			properties: { start: titled, end: structuredClone(titled) },
 		});
 
-		expect(code).toContain('export const Point = z');
+		expect(code).toContain('const Point = z');
 		expect(code).toContain('start: Point.optional(), end: Point.optional()');
 	});
 
@@ -436,7 +434,7 @@ describe('an inline subschema repeated without a named schema', () => {
 			},
 		});
 
-		expect(code).toContain('export const TagsItem = z.object({ x: z.number(), y: z.number() });');
+		expect(code).toContain('const TagsItem = z.object({ x: z.number(), y: z.number() });');
 		expect(code).toContain('tags: z.array(TagsItem).optional()');
 		expect(code).toContain('z.record(z.string(), TagsItem)');
 	});
@@ -456,8 +454,7 @@ describe('an inline subschema repeated without a named schema', () => {
 			export const Start = z.string();
 			export type Start = z.infer<typeof Start>;
 
-			export const Start1 = z.object({ x: z.number(), y: z.number() });
-			export type Start1 = z.infer<typeof Start1>;
+			const Start1 = z.object({ x: z.number(), y: z.number() });
 
 			export const Root = z.object({
 				start: Start1.optional(),
@@ -468,18 +465,116 @@ describe('an inline subschema repeated without a named schema', () => {
 		`);
 	});
 
-	test('passes the hoisted name through schemaName and typeName', async () => {
-		const code = await generateCode(
-			{
-				type: 'object',
-				properties: { start: structuredClone(point), end: structuredClone(point) },
-			},
-			{ schemaName: (name) => `${name}Schema`, typeName: (name) => `${name}Type` }
-		);
+	test('passes the hoisted name through schemaName', async () => {
+		await expect(
+			generateCode(
+				{
+					type: 'object',
+					properties: { start: structuredClone(point), end: structuredClone(point) },
+				},
+				{ schemaName: (name) => `${name}Schema`, typeName: (name) => `${name}Type` }
+			)
+		).toMatchCode(ts`
+			const StartSchema = z.object({ x: z.number(), y: z.number() });
 
-		expect(code).toContain('export const StartSchema = z.object(');
-		expect(code).toContain('export type StartType = z.infer<typeof StartSchema>;');
-		expect(code).toContain('start: StartSchema.optional(), end: StartSchema.optional()');
+			export const RootSchema = z.object({
+				start: StartSchema.optional(),
+				end: StartSchema.optional(),
+			});
+			export type RootType = z.infer<typeof RootSchema>;
+		`);
+	});
+
+	test('is declared in the module only, without an export or a type', async () => {
+		const range: JSONSchema = {
+			type: 'array',
+			items: { type: 'number' },
+			minItems: 2,
+			maxItems: 2,
+		};
+
+		await expect(
+			generateCode({
+				type: 'object',
+				properties: { filter: { $ref: '#/definitions/BboxFilter' } },
+				definitions: {
+					BboxFilter: {
+						type: 'object',
+						properties: {
+							easting_range: structuredClone(range),
+							northing_range: structuredClone(range),
+						},
+						required: ['easting_range', 'northing_range'],
+					},
+				},
+			})
+		).toMatchCode(ts`
+			const EastingRange = z.array(z.number()).min(2).max(2);
+
+			export const BboxFilter = z.object({
+				easting_range: EastingRange,
+				northing_range: EastingRange,
+			});
+			export type BboxFilter = z.infer<typeof BboxFilter>;
+
+			export const Root = z.object({ filter: BboxFilter.optional() });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('is referred to by its inferred type in the value type of a recursive schema', async () => {
+		await expect(
+			generateCode({
+				type: 'object',
+				properties: {
+					start: structuredClone(point),
+					end: structuredClone(point),
+					next: { $ref: '#' },
+				},
+			})
+		).toMatchCode(ts`
+			const Start = z.object({ x: z.number(), y: z.number() });
+
+			type RootValue = {
+				start?: z.infer<typeof Start>;
+				end?: z.infer<typeof Start>;
+				next?: RootValue;
+			};
+			export const Root: z.ZodType<RootValue> = z.object({
+				start: Start.optional(),
+				end: Start.optional(),
+				get next() {
+					return Root.optional();
+				},
+			});
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('keeps a hoisted recursive schema and its value type local', async () => {
+		await expect(
+			generateCode({
+				type: 'object',
+				properties: {
+					left: { type: 'array', items: { $ref: '#' } },
+					right: { type: 'array', items: { $ref: '#' } },
+				},
+			})
+		).toMatchCode(ts`
+			type RootValue = { left?: LeftValue; right?: LeftValue };
+			export const Root: z.ZodType<RootValue> = z.object({
+				get left() {
+					return Left.optional();
+				},
+				get right() {
+					return Left.optional();
+				},
+			});
+			export type Root = z.infer<typeof Root>;
+
+			type LeftValue = RootValue[];
+			const Left: z.ZodType<LeftValue> = z.array(Root);
+		`);
 	});
 
 	test('declares only the outer schema when the inner one repeats only inside it', async () => {
@@ -494,11 +589,9 @@ describe('an inline subschema repeated without a named schema', () => {
 				properties: { first: structuredClone(line), second: structuredClone(line) },
 			})
 		).toMatchCode(ts`
-			export const From = z.object({ x: z.number(), y: z.number() });
-			export type From = z.infer<typeof From>;
+			const From = z.object({ x: z.number(), y: z.number() });
 
-			export const First = z.object({ from: From.optional(), to: From.optional() });
-			export type First = z.infer<typeof First>;
+			const First = z.object({ from: From.optional(), to: From.optional() });
 
 			export const Root = z.object({ first: First.optional(), second: First.optional() });
 			export type Root = z.infer<typeof Root>;
@@ -518,11 +611,9 @@ describe('an inline subschema repeated without a named schema', () => {
 				},
 			})
 		).toMatchCode(ts`
-			export const From = z.object({ x: z.number(), y: z.number() });
-			export type From = z.infer<typeof From>;
+			const From = z.object({ x: z.number(), y: z.number() });
 
-			export const First = z.object({ from: From.optional() });
-			export type First = z.infer<typeof First>;
+			const First = z.object({ from: From.optional() });
 
 			export const Root = z.object({
 				first: First.optional(),
@@ -559,7 +650,7 @@ describe('an inline subschema repeated without a named schema', () => {
 			}
 		);
 
-		expect(code).not.toContain('export const Start');
+		expect(code).not.toContain('const Start');
 		expect(code).toContain("x: z.literal('custom')");
 	});
 
@@ -730,7 +821,7 @@ describe('a repeated $ref wrapped in allOf to keep its annotations', () => {
 			definitions: { ShapeType: { type: 'string', enum: ['any', 'point', 'line'] } },
 		});
 
-		expect(code).not.toMatch(/^export const (?!ShapeType |Root )/m);
+		expect(code).not.toMatch(/^const /m);
 		expect(code).toMatch(/a: ShapeType\b/);
 		expect(code).toMatch(/b: ShapeType\b/);
 	});
@@ -748,7 +839,7 @@ describe('a repeated $ref wrapped in allOf to keep its annotations', () => {
 			},
 		});
 
-		expect(code).toMatch(/^export const First = /m);
+		expect(code).toMatch(/^const First = /m);
 		expect(code).toContain('first: First.optional(), second: First.optional()');
 	});
 
