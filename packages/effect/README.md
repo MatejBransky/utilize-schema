@@ -84,6 +84,19 @@ await compile({
 default (`bannerComment: false` to omit it). `compileFile()` and
 `compileSchema()` return the generated code without writing anything.
 
+The banner holds no linter directive, because how generated code is linted is
+up to your project: ignore the generated files in your linter config, or pass
+your own `bannerComment`, which replaces the default one. To keep the
+`/* eslint-disable */` that earlier versions wrote:
+
+```ts
+await compile({
+  input: 'schema.json',
+  output: 'schema.gen.ts',
+  bannerComment: '/* eslint-disable */\n/* Generated, do not edit. */\n\n',
+});
+```
+
 Options:
 
 - `customNameResolver(schema, usedNames)` — override the name allocated for a

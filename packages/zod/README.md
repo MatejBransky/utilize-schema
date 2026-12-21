@@ -157,7 +157,9 @@ await compile({
 - `format(code)` — optional synchronous or asynchronous formatter (for example
   Prettier) applied to the generated code before the banner is prepended. Pass
   `false` or omit it to keep the generator output as-is.
-- `bannerComment` — header prepended to written files; `false` disables it.
+- `bannerComment` — header prepended to written files in place of the default
+  "do not edit" comment; `false` disables it. See
+  [Generated file banner](#generated-file-banner).
 - `externalSchemas` — documents served for absolute `$ref` URIs, keyed by
   retrieval URI. A URI present here is read from memory instead of disk or the
   network. Identifiers declared inside a document (`$id`, or the draft-04 `id`)
@@ -170,6 +172,22 @@ await compile({
 
 For custom pipelines, `compileFile()` and `compileSchema()` return the generated
 code without writing anything, and `withBanner()` applies the default header.
+
+### Generated file banner
+
+Written files start with a comment that names the generator and asks not to
+edit the file by hand. It holds no linter directive, because how generated code
+is linted is up to your project: ignore the generated files in your linter
+config, or pass your own `bannerComment`, which replaces the default one. To
+keep the `/* eslint-disable */` that earlier versions wrote:
+
+```ts
+await compile({
+  input: 'schema.json',
+  output: 'schema.gen.ts',
+  bannerComment: '/* eslint-disable */\n/* Generated, do not edit. */\n\n',
+});
+```
 
 ## Output
 

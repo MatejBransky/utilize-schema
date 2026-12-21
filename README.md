@@ -186,7 +186,9 @@ cat schema.yaml | utilize-zod > schema.generated.ts
 
 The CLIs read JSON and YAML, take a file, directory or glob, and write a file,
 directory or stdout. Generated files start with a "do not edit" banner
-(`--no-banner` omits it). The runtime CLIs also accept `--format-mode`,
+(`--no-banner` omits it). The banner holds no linter directive, so ignore the
+generated files in your linter config, or pass a `bannerComment` of your own to
+`compile()`. The runtime CLIs also accept `--format-mode`,
 `--dialect`, `--fallback-dialect` and `--keyword-policy`; see
 [docs/dialects.md](./docs/dialects.md) for the dialect flags.
 
