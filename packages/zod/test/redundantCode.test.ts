@@ -115,6 +115,51 @@ describe('a type array with annotations', () => {
 			export type Root = z.infer<typeof Root>;
 		`);
 	});
+
+	test('puts an unknown format on the union only', async () => {
+		await expect(
+			generateCode({
+				description: 'Only set for string properties',
+				type: ['integer', 'null'],
+				format: 'uint',
+				minimum: 0,
+			})
+		).toMatchCode(ts`
+			export const Root = z
+				.union([z.int().min(0), z.null()])
+				.meta({ description: 'Only set for string properties', format: 'uint' });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('puts an asserted format on the union only and still validates it', async () => {
+		await expect(
+			generateCode({ type: ['string', 'null'], format: 'date' }, { formatMode: 'assert' })
+		).toMatchCode(ts`
+			export const Root = z.union([z.iso.date(), z.null()]).meta({ format: 'date' });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('still rejects a string that breaks an asserted format', async () => {
+		const Root = await compileToZod(
+			{ type: ['string', 'null'], format: 'email' },
+			{ formatMode: 'assert' }
+		);
+
+		expect(Root.safeParse('a@example.com').success).toBe(true);
+		expect(Root.safeParse(null).success).toBe(true);
+		expect(Root.safeParse('not an email').success).toBe(false);
+	});
+
+	test('puts a known format on the union only in annotate mode', async () => {
+		await expect(
+			generateCode({ type: ['string', 'null'], format: 'email' }, { formatMode: 'annotate' })
+		).toMatchCode(ts`
+			export const Root = z.union([z.string(), z.null()]).meta({ format: 'email' });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
 });
 
 describe('an anyOf with a branch that accepts every value', () => {

@@ -1,6 +1,6 @@
 import type { Dialect, ParsedJSONSchema, ParsedJSONSchemaObject } from '@utilize/json-schema';
 
-import type { GeneratorContext } from './types';
+import type { GenerateSchemaOptions, GeneratorContext } from './types';
 
 /** Narrows the parsed node to the shape a generator reads. */
 export type Predicate<T extends ParsedJSONSchemaObject = ParsedJSONSchemaObject> = (
@@ -20,7 +20,11 @@ export type Generate<T extends ParsedJSONSchemaObject = ParsedJSONSchemaObject> 
  * `selectGenerator`, which both import the generators.
  */
 export type Recursion = {
-	generateSchema: (schema: ParsedJSONSchema | undefined, context: GeneratorContext) => string;
+	generateSchema: (
+		schema: ParsedJSONSchema | undefined,
+		context: GeneratorContext,
+		options?: GenerateSchemaOptions
+	) => string;
 	selectGenerator: (input: ParsedJSONSchemaObject, dialect: Dialect) => ExpressionGenerator;
 };
 

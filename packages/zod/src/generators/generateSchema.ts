@@ -6,23 +6,28 @@ import type { Recursion } from './createGenerator';
 import { refGenerator, referenceTo } from './refGenerator';
 import { composedSchemaParts, refSiblingConstraints } from './schemaParts';
 import { selectGenerator } from './selectGenerator';
-import type { GeneratorContext } from './types';
+import type { GenerateSchemaOptions, GeneratorContext } from './types';
 
 import { applyRefinements } from '../refinements';
 import { isRefNode, NEWLINE, ts } from '../utils';
 
 export const generateSchema = (
 	schema: ParsedJSONSchema | undefined,
-	context: GeneratorContext
+	context: GeneratorContext,
+	options: GenerateSchemaOptions = {}
 ): string => {
 	if (typeof schema !== 'object' || schema === null) {
 		return schema === true ? ts`z.any()` : schema === false ? ts`z.never()` : ts`z.unknown()`;
 	}
 
-	return generateObjectSchema(schema, context);
+	return generateObjectSchema(schema, context, options);
 };
 
-function generateObjectSchema(schema: ParsedJSONSchemaObject, context: GeneratorContext): string {
+function generateObjectSchema(
+	schema: ParsedJSONSchemaObject,
+	context: GeneratorContext,
+	options: GenerateSchemaOptions
+): string {
 	const customExpression = context.customSchemaResolver?.(schema);
 
 	if (customExpression !== undefined) {
@@ -44,18 +49,20 @@ function generateObjectSchema(schema: ParsedJSONSchemaObject, context: Generator
 		expression = applyRefinements(expression, validated, nodeContext, generateSchema);
 	}
 
-	return applySchemaDecorators(expression, schema, nodeContext);
+	return applySchemaDecorators(expression, schema, nodeContext, options);
 }
 
 function applySchemaDecorators(
 	expression: string,
 	schema: ParsedJSONSchemaObject,
-	context: GeneratorContext
+	context: GeneratorContext,
+	options: GenerateSchemaOptions
 ): string {
 	let decorated = expression;
+	const format = options.annotateFormat === false ? undefined : schema.format;
 
-	if (hasMetadata(schema)) {
-		decorated = withMetadata(decorated, schema);
+	if (hasMetadata(schema, format)) {
+		decorated = withMetadata(decorated, schema, format);
 	}
 
 	if (schema.default !== undefined) {
@@ -69,14 +76,14 @@ function applySchemaDecorators(
 	return decorated;
 }
 
-function hasMetadata(schema: ParsedJSONSchemaObject): boolean {
+function hasMetadata(schema: ParsedJSONSchemaObject, format: string | undefined): boolean {
 	return Boolean(
 		schema.$id ||
 		schema.title ||
 		schema.description ||
 		schema.examples !== undefined ||
 		schema.deprecated !== undefined ||
-		schema.format !== undefined
+		format !== undefined
 	);
 }
 
@@ -135,7 +142,8 @@ function generateCore(schema: ParsedJSONSchemaObject, context: GeneratorContext)
 
 function withMetadata(
 	expression: string,
-	{ $id, title, description, examples, deprecated, format }: ParsedJSONSchemaObject
+	{ $id, title, description, examples, deprecated }: ParsedJSONSchemaObject,
+	format: string | undefined
 ) {
 	return ts`${expression}.meta(${JSON.stringify({ id: $id, title, description, examples, deprecated, format })})`;
 }

@@ -36,6 +36,18 @@ export type ProtoKeys = 'ignore' | 'validate';
  */
 export type CustomSchemaResolver = (schema: ParsedJSONSchemaObject) => string | undefined;
 
+/**
+ * Options for one `generateSchema` call. Unlike the context, they do not reach
+ * the subschemas of the node.
+ */
+export type GenerateSchemaOptions = {
+	/**
+	 * Whether `format` goes into `.meta()`. Off for the branches of a type array:
+	 * the union carries the format once, while a string branch still validates it.
+	 */
+	annotateFormat?: boolean;
+};
+
 export type GeneratorContext = {
 	/** $refs that must be emitted as `z.lazy()` because a getter cannot defer them. */
 	lazyRefs: Set<ParsedJSONSchemaObject>;
