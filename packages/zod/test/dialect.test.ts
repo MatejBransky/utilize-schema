@@ -258,3 +258,19 @@ describe('draft-03 formats', () => {
 		}
 	);
 });
+
+describe('draft-03 required', () => {
+	test('a required flag on a $ref target makes the property required', async () => {
+		const schema = {
+			$schema: draft03,
+			type: 'object',
+			properties: { name: { $ref: '#/definitions/name' } },
+			definitions: { name: schemaWithExtensions({ type: 'string' }, { required: true }) },
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse({ name: 'x' }).success).toBe(true);
+		expect(Root.safeParse({}).success).toBe(false);
+	});
+});

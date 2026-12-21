@@ -8,6 +8,7 @@ import type {
 	KeywordPolicy,
 	ResolvedDialect,
 } from './dialect';
+import { Draft03RequiredHoister } from './draft03Required';
 import { SCHEMA_ARRAY_KEYWORDS, SCHEMA_MAP_KEYWORDS, SINGLE_SCHEMA_KEYWORDS } from './keywords';
 import type { Path } from './model';
 import { isPlainObject } from './utils';
@@ -44,22 +45,27 @@ const BOOLEAN_FORM_KEYWORDS = new Set(['additionalProperties', 'additionalItems'
  * `Meta`.
  */
 export function prepareSchema(schema: unknown, options: PrepareSchemaOptions = {}): DialectMap {
-	return new SchemaNormalizer(options).normalize(schema);
+	return new SchemaNormalizer(schema, options).normalize();
 }
 
 class SchemaNormalizer {
 	private readonly map: DialectMap = new WeakMap();
 	private readonly seen = new Set<unknown>();
 	private readonly policy: KeywordPolicy;
+	private readonly draft03Required: Draft03RequiredHoister;
 
-	constructor(private readonly options: PrepareSchemaOptions) {
+	constructor(
+		private readonly schema: unknown,
+		private readonly options: PrepareSchemaOptions
+	) {
 		this.policy = options.keywordPolicy ?? 'warn';
+		this.draft03Required = new Draft03RequiredHoister(schema);
 	}
 
-	normalize(schema: unknown): DialectMap {
-		const root = resolveDocumentDialect(schema, this.options);
+	normalize(): DialectMap {
+		const root = resolveDocumentDialect(this.schema, this.options);
 
-		this.visit(schema, root, [], true);
+		this.visit(this.schema, root, [], true);
 
 		return this.map;
 	}
@@ -119,6 +125,10 @@ class SchemaNormalizer {
 
 		this.map.set(node, resolved);
 		this.reportNodeIssues(node, resolved, path);
+		if (resolved.dialect.id === 'draft-03') {
+			this.draft03Required.hoist(node);
+		}
+
 		normalizeNode(node, resolved.dialect, resolved.source);
 		this.visitChildren(node, resolved, path);
 	}
@@ -426,12 +436,11 @@ function toUnknownArray(value: unknown): unknown[] {
 /**
  * Rewrites the draft-03 keywords whose newer shape the generators expect.
  * Draft-03 spells several constraints differently: `divisibleBy` became
- * `multipleOf`, `extends` became `allOf`, `disallow` became `not`, and
- * `required` is a boolean on the property schema instead of an array on the
- * object that holds `properties`.
+ * `multipleOf`, `extends` became `allOf` and `disallow` became `not`. The
+ * boolean `required` is hoisted by `Draft03RequiredHoister`, which needs the
+ * whole document to follow `$ref`s.
  */
 function normalizeDraft03Keywords(node: Record<string, unknown>): void {
-	hoistDraft03Required(node);
 	normalizeDraft03DivisibleBy(node);
 	normalizeDraft03Extends(node);
 	normalizeDraft03Disallow(node);
@@ -439,50 +448,6 @@ function normalizeDraft03Keywords(node: Record<string, unknown>): void {
 	normalizeDraft03Dependencies(node);
 	// Draft-03 has the boolean `exclusiveMinimum` / `exclusiveMaximum` form.
 	normalizeDraft04ExclusiveBounds(node);
-}
-
-function hoistDraft03Required(node: Record<string, unknown>): void {
-	const required = draft03RequiredNames(node);
-	removeDraft03BooleanRequired(node);
-
-	if (required.length > 0) {
-		node.required = required;
-	} else if (typeof node.required === 'boolean') {
-		// Outside a property definition a boolean `required` has no meaning.
-		delete node.required;
-	}
-}
-
-/** The names draft-03 marks required, from the array form and the property flags. */
-function draft03RequiredNames(node: Record<string, unknown>): string[] {
-	const required = new Set<string>(
-		Array.isArray(node.required)
-			? node.required.filter((name): name is string => typeof name === 'string')
-			: []
-	);
-
-	if (isPlainObject(node.properties)) {
-		for (const [name, property] of Object.entries(node.properties)) {
-			if (isPlainObject(property) && property.required === true) {
-				required.add(name);
-			}
-		}
-	}
-
-	return [...required];
-}
-
-/** Drops the boolean `required` that only draft-03 property schemas carry. */
-function removeDraft03BooleanRequired(node: Record<string, unknown>): void {
-	if (!isPlainObject(node.properties)) {
-		return;
-	}
-
-	for (const property of Object.values(node.properties)) {
-		if (isPlainObject(property) && typeof property.required === 'boolean') {
-			delete property.required;
-		}
-	}
 }
 
 function normalizeDraft03DivisibleBy(node: Record<string, unknown>): void {

@@ -130,6 +130,68 @@ describe('prepareSchema', () => {
 		});
 	});
 
+	test('makes a draft-03 property required through its $ref', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			properties: { name: { $ref: '#/definitions/name' } },
+			definitions: { name: { type: 'string', required: true } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			properties: { name: { $ref: '#/definitions/name' } },
+			required: ['name'],
+			definitions: { name: { type: 'string' } },
+		});
+	});
+
+	test('makes a draft-03 property required through a ref target normalized first', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			definitions: {
+				name: { type: 'string', required: true },
+				person: { properties: { name: { $ref: '#/definitions/name' } } },
+			},
+			$ref: '#/definitions/person',
+		};
+
+		prepareSchema(schema);
+
+		expect(schema.definitions.person).toEqual({
+			properties: { name: { $ref: '#/definitions/name' } },
+			required: ['name'],
+		});
+	});
+
+	test('follows a chain of draft-03 refs to the required flag', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			properties: { name: { $ref: '#/definitions/alias' } },
+			definitions: {
+				alias: { $ref: '#/definitions/name' },
+				name: { type: 'string', required: true },
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toMatchObject({ required: ['name'] });
+	});
+
+	test('stops at a draft-03 ref cycle without a required flag', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			properties: { loop: { $ref: '#/definitions/a' }, self: { $ref: '#' } },
+			definitions: { a: { $ref: '#/definitions/b' }, b: { $ref: '#/definitions/a' } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).not.toHaveProperty('required');
+	});
+
 	test('normalizes a draft-03 type union with schemas', () => {
 		const schema = {
 			$schema: 'http://json-schema.org/draft-03/schema#',
