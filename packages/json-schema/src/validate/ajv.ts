@@ -62,7 +62,7 @@ async function validate(
 		return [{ pointer: '', message: 'must be an object or a boolean', keyword: 'type' }];
 	}
 
-	// Every dialect from draft-06 on allows a boolean document. Draft-03 and
+	// Every dialect from draft-06 on allows a boolean document. Draft-02 to
 	// draft-04 define a schema as an object only, so a boolean root has no
 	// meta-schema to pass.
 	if (typeof schema === 'boolean') {
