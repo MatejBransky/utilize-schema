@@ -194,6 +194,45 @@ describe('prepareSchema', () => {
 		expect(schema).not.toHaveProperty('required');
 	});
 
+	test('keeps the required array of a nested draft-03 object', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'object',
+			properties: {
+				address: {
+					type: 'object',
+					properties: { city: { type: 'string' } },
+					required: ['city'],
+				},
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema.properties.address).toHaveProperty('required', ['city']);
+		expect(schema).not.toHaveProperty('required');
+	});
+
+	test('keeps the required array of a draft-04 resource embedded in draft-03', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'object',
+			properties: {
+				address: {
+					$schema: 'http://json-schema.org/draft-04/schema#',
+					id: 'http://example.com/address',
+					type: 'object',
+					properties: { city: { type: 'string' } },
+					required: ['city'],
+				},
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema.properties.address).toHaveProperty('required', ['city']);
+	});
+
 	test('accepts the draft-03 boolean exclusive bounds as valid', () => {
 		const schema = {
 			$schema: 'http://json-schema.org/draft-03/schema#',

@@ -273,6 +273,25 @@ describe('draft-03 required', () => {
 		expect(Root.safeParse({ name: 'x' }).success).toBe(true);
 		expect(Root.safeParse({}).success).toBe(false);
 	});
+
+	test('keeps the required array of a nested object', async () => {
+		const schema = {
+			$schema: draft03,
+			type: 'object',
+			properties: {
+				address: {
+					type: 'object',
+					properties: { city: { type: 'string' } },
+					required: ['city'],
+				},
+			},
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse({ address: { city: 'x' } }).success).toBe(true);
+		expect(Root.safeParse({ address: {} }).success).toBe(false);
+	});
 });
 
 describe('draft-03 exclusive bounds', () => {
