@@ -58,6 +58,13 @@ export type GenerateSchemaOptions = {
 	 * the format once, while a string copy still validates it.
 	 */
 	annotateFormat?: boolean;
+	/**
+	 * Whether the object keywords next to a single `allOf` reference become
+	 * `Reference.extend({ … })` instead of an intersection with the reference.
+	 * Only set by a caller that has checked that both accept the same values:
+	 * the reference is a plain `z.object()` that declares none of the keys.
+	 */
+	extendReference?: boolean;
 };
 
 export type GeneratorContext = {
@@ -71,6 +78,11 @@ export type GeneratorContext = {
 	declarationOf?(schema: ParsedJSONSchemaObject): ParsedJSONSchemaObject | undefined;
 	/** The variable under which a referenced schema is exported. */
 	nameOf(reference: ParsedJSONSchemaObject): string;
+	/**
+	 * True for a standalone schema in a reference cycle. Its declaration is
+	 * annotated as `z.ZodType<…>`, which hides the methods of its Zod class.
+	 */
+	isCyclic(reference: ParsedJSONSchemaObject): boolean;
 	/**
 	 * Dialect of the node being generated. Starts as the document root's dialect;
 	 * `generateSchema` sets it to each node's dialect, so generators and copies

@@ -9,6 +9,7 @@ import type {
 import { jsonEquals, valueHasType } from './jsonValues';
 
 import { unicodePattern } from '../regex';
+import { isEveryDefined } from '../utils';
 
 /**
  * Zod skips an own `__proto__` key when it parses an object, so whether a
@@ -58,20 +59,59 @@ export function areMutuallyExclusive(
 	branches: ParsedJSONSchema[],
 	options: ExclusiveBranchesOptions
 ): boolean {
+	const shapes = shapesOf(branches, options);
+
+	return shapes !== undefined && everyPairOf(shapes, areDisjoint);
+}
+
+/**
+ * The required properties that tell the branches apart, each with the values
+ * that every branch allows for it: every branch limits the property to `const`
+ * or `enum` values and no two branches share a value, so the property alone
+ * decides which branch a value can match. Keys keep the order of the first
+ * branch's `required`.
+ */
+export function discriminatingTags(
+	branches: ParsedJSONSchema[],
+	options: ExclusiveBranchesOptions
+): Map<string, unknown[][]> {
+	const tags = new Map<string, unknown[][]>();
+	const shapes = shapesOf(branches, options) ?? [];
+
+	for (const key of shapes[0]?.tags.keys() ?? []) {
+		const values = shapes.map((shape) => shape.tags.get(key));
+
+		if (isEveryDefined(values) && everyPairOf(values, haveNoCommonValue)) {
+			tags.set(key, values);
+		}
+	}
+
+	return tags;
+}
+
+/** The shape of every branch, or `undefined` when one cannot be described. */
+function shapesOf(
+	branches: ParsedJSONSchema[],
+	options: ExclusiveBranchesOptions
+): BranchShape[] | undefined {
 	const shapes: BranchShape[] = [];
 
 	for (const branch of branches) {
 		const shape = shapeOf(branch, options, new Set());
 
 		if (!shape) {
-			return false;
+			return undefined;
 		}
 
 		shapes.push(shape);
 	}
 
-	return shapes.every((shape, index) =>
-		shapes.slice(index + 1).every((other) => areDisjoint(shape, other))
+	return shapes;
+}
+
+function everyPairOf<T>(items: T[], predicate: (left: T, right: T) => boolean): boolean {
+	return items.every((item, index) =>
+		items.slice(index + 1).every((other) => predicate(item, other))
 	);
 }
 

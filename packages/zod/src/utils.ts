@@ -20,6 +20,10 @@ export function isSchemaObject<S = ParsedJSONSchemaObject>(schema: unknown): sch
 	return isPlainObject(schema);
 }
 
+export function isEveryDefined<T>(items: (T | undefined)[]): items is T[] {
+	return items.every((item) => item !== undefined);
+}
+
 /** True when `customSchemaResolver` replaces the node with caller-provided code. */
 export function isResolvedByCaller(
 	resolver: CustomSchemaResolver | undefined,

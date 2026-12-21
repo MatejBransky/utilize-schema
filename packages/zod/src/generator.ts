@@ -145,6 +145,7 @@ export function generate(root: ParsedJSONSchema, options: GenerateOptions = {}):
 		formatMode: options.formatMode,
 		unknownFormats: options.unknownFormats,
 		nameOf: (schema) => namesOf(schema).schema,
+		isCyclic: (schema) => cyclicSchemas.has(schema),
 		declarationOf: (schema) => copies.get(schema),
 		dialect: dialectOf(root),
 		customSchemaResolver: options.customSchemaResolver,
@@ -222,6 +223,7 @@ function generatePrimitive(
 		nameOf: () => {
 			throw new Error('A primitive schema cannot reference another schema.');
 		},
+		isCyclic: () => false,
 		dialect: dialectOf(root),
 		customSchemaResolver: options.customSchemaResolver,
 		formatOf: () => {

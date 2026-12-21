@@ -1,8 +1,9 @@
-import { dialectOf, expectDefined } from '@utilize/json-schema';
+import { dialectOf } from '@utilize/json-schema';
 import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
 
 import { createGenerator } from './createGenerator';
 import type { ExpressionGenerator } from './createGenerator';
+import { discriminatedUnion } from './discriminatedUnion';
 import { areMutuallyExclusive } from './exclusiveBranches';
 import { objectGenerator } from './objectGenerator';
 import { composedSchemaParts } from './schemaParts';
@@ -16,8 +17,10 @@ export type OneOfSchema = ParsedJSONSchemaObject & {
 
 export const oneOfGenerator: ExpressionGenerator = createGenerator<OneOfSchema>(
 	(schema): schema is OneOfSchema => Array.isArray(schema.oneOf),
-	(schema, context, { generateSchema, selectGenerator }) => {
-		const subschemas = schema.oneOf.map((subschema) => generateSchema(subschema, context));
+	(schema, context, recursion) => {
+		const { generateSchema, selectGenerator } = recursion;
+		const generateBranches = () =>
+			schema.oneOf.map((subschema) => generateSchema(subschema, context));
 
 		const discriminable = schema.oneOf.every(
 			(subschema) =>
@@ -28,17 +31,25 @@ export const oneOfGenerator: ExpressionGenerator = createGenerator<OneOfSchema>(
 		);
 
 		if (schema.discriminator && discriminable) {
-			return ts`z.discriminatedUnion('${schema.discriminator}', [${subschemas.join(', ')}])`;
+			return ts`z.discriminatedUnion('${schema.discriminator}', [${generateBranches().join(', ')}])`;
 		}
 
-		if (subschemas.length === 0) {
+		if (schema.oneOf.length === 0) {
 			return ts`z.never()`;
 		}
 
-		if (subschemas.length === 1) {
-			return expectDefined(subschemas[0]);
+		if (schema.oneOf.length === 1) {
+			return generateSchema(schema.oneOf[0], context);
 		}
 
+		// Branches that a tag tells apart can match only one at a time.
+		const discriminated = discriminatedUnion(schema.oneOf, context, recursion);
+
+		if (discriminated) {
+			return discriminated;
+		}
+
+		const subschemas = generateBranches();
 		const exclusive = areMutuallyExclusive(schema.oneOf, {
 			dialect: context.dialect,
 			isOpaque: (node) => isResolvedByCaller(context.customSchemaResolver, node),

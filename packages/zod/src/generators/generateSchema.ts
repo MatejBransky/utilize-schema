@@ -3,6 +3,7 @@ import type { Dialect, ParsedJSONSchema, ParsedJSONSchemaObject } from '@utilize
 
 import { withoutAlwaysValidAnyOf } from './alwaysValidAnyOf';
 import type { Recursion } from './createGenerator';
+import { renderShape } from './objectGenerator';
 import { refGenerator, referenceTo } from './refGenerator';
 import { composedSchemaParts, refSiblingConstraints } from './schemaParts';
 import { selectGenerator } from './selectGenerator';
@@ -44,7 +45,7 @@ function generateObjectSchema(
 	const dialect = dialectOf(schema, context.dialect);
 	const nodeContext = dialect === context.dialect ? context : { ...context, dialect };
 	const validated = withoutAlwaysValidAnyOf(schema);
-	let expression = generateCore(validated, nodeContext);
+	let expression = generateCore(validated, nodeContext, options);
 
 	if (!ignoresRefSiblings(validated, dialect)) {
 		expression = applyRefinements(expression, validated, nodeContext, generateSchema);
@@ -124,7 +125,11 @@ export function ignoresRefSiblings(schema: ParsedJSONSchemaObject, dialect: Dial
  * 2019-09 and newer apply them. Refinement keywords (`not`, `if`, ...) are left
  * for `applyRefinements`, which knows whether the dialect allows them.
  */
-function generateCore(schema: ParsedJSONSchemaObject, context: GeneratorContext): string {
+function generateCore(
+	schema: ParsedJSONSchemaObject,
+	context: GeneratorContext,
+	options: GenerateSchemaOptions = {}
+): string {
 	const { dialect } = context;
 
 	if (isRefNode(schema)) {
@@ -144,11 +149,13 @@ function generateCore(schema: ParsedJSONSchemaObject, context: GeneratorContext)
 	const parts = composedSchemaParts(schema);
 
 	if (parts) {
-		return ts`z.intersection(${generateCore(parts.main, context)},${NEWLINE}${generateSchema(
-			parts.rest,
-			context,
-			siblingPart
-		)})`;
+		const main = generateCore(parts.main, context);
+
+		if (options.extendReference) {
+			return ts`${main}.extend(${renderShape(parts.rest, context, generateSchema)})`;
+		}
+
+		return ts`z.intersection(${main},${NEWLINE}${generateSchema(parts.rest, context, siblingPart)})`;
 	}
 
 	return selectGenerator(schema, context.dialect).generate(schema, context, recursion);

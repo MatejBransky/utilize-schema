@@ -85,6 +85,35 @@ export const objectGenerator: ExpressionGenerator = createGenerator<ObjectSchema
 	}
 );
 
+/**
+ * True when the object schema is generated as a bare `z.object()`,
+ * `z.strictObject()` or `z.looseObject()`, which `.extend()` and
+ * `z.discriminatedUnion()` accept, and not wrapped to check `__proto__` or a
+ * key that `Object.prototype` has.
+ */
+export function rendersZodObject(
+	schema: ParsedJSONSchemaObject,
+	context: GeneratorContext
+): boolean {
+	return !needsPrototypeNamesClone(schema) && !checksProtoProperty(schema, context);
+}
+
+/** The shape of `z.object({ … })` for the declared properties, braces included. */
+export function renderShape(
+	schema: ParsedJSONSchemaObject,
+	context: GeneratorContext,
+	generateSchema: Recursion['generateSchema']
+): string {
+	const properties = renderProperties(
+		schema.properties ?? {},
+		schema.required,
+		context,
+		generateSchema
+	);
+
+	return `{${NEWLINE}${properties.join(`,${NEWLINE}`)}${NEWLINE}}`;
+}
+
 function renderProperties(
 	properties: Record<string, Exclude<ParsedJSONSchema, null>>,
 	required: string[] | undefined,

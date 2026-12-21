@@ -13,6 +13,7 @@ function contextFor(dialect: string): GeneratorContext {
 	return {
 		lazyRefs: new Set(),
 		nameOf: () => 'Tuple',
+		isCyclic: () => false,
 		formatOf: () => 'formatValue',
 		dialect: resolveDialect({ $schema: dialect }).dialect,
 	};
