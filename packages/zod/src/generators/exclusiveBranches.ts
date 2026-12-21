@@ -12,7 +12,7 @@ import { unicodePattern } from '../regex';
 
 /**
  * Zod skips an own `__proto__` key when it parses an object, so whether a
- * branch rejects it depends on more than the keywords read here.
+ * strict branch rejects it depends on more than the keywords read here.
  */
 const PROTO = '__proto__';
 
@@ -160,9 +160,7 @@ function requiredProperties(
 			required.tags.set(key, shape.values);
 		}
 
-		// The object generator checks an undeclared required key with
-		// `Object.hasOwn`, whatever schema the key gets.
-		if (key !== PROTO && (!declared || rejectsMissingValue(shape))) {
+		if (isAlwaysPresent(declared, shape)) {
 			required.requiredKeys.push(key);
 		}
 	}
@@ -171,12 +169,14 @@ function requiredProperties(
 }
 
 /**
- * Zod lets a required key be missing when its schema has a `.default()`, also
- * on one branch of a union. A schema limited to some types or values has
- * neither, so it rejects the missing value.
+ * True when the generated Zod schema rejects an object without the required
+ * key. Zod lets a key be missing when its schema has a `.default()`, also on
+ * one branch of a union, while a schema limited to some types or values has
+ * neither. An undeclared key is checked with `Object.hasOwn`, whatever schema
+ * it gets.
  */
-function rejectsMissingValue(shape: BranchShape | undefined): boolean {
-	return shape?.types !== undefined || shape?.values !== undefined;
+function isAlwaysPresent(declared: boolean, shape: BranchShape | undefined): boolean {
+	return !declared || shape?.types !== undefined || shape?.values !== undefined;
 }
 
 function closedKeys(schema: ParsedJSONSchemaObject): BranchShape['allowsKey'] {
@@ -189,7 +189,10 @@ function closedKeys(schema: ParsedJSONSchemaObject): BranchShape['allowsKey'] {
 		unicodePattern(pattern, 'patternProperties')
 	);
 
-	return (key) => Object.hasOwn(properties, key) || patterns.some((pattern) => pattern.test(key));
+	return (key) =>
+		key === PROTO ||
+		Object.hasOwn(properties, key) ||
+		patterns.some((pattern) => pattern.test(key));
 }
 
 function areDisjoint(left: BranchShape, right: BranchShape): boolean {
