@@ -1,4 +1,5 @@
 import {
+	ANNOTATION_KEYWORDS,
 	childSchemasOf,
 	dialectOf,
 	expectDefined,
@@ -10,6 +11,7 @@ import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
 
 import { withoutAlwaysValidAnyOf } from './generators/alwaysValidAnyOf';
 import { ignoresRefSiblings } from './generators/generateSchema';
+import { isRefNode } from './utils';
 
 /** Inline subschemas mapped to the standalone schema they are identical to. */
 export type InlineCopies = ReadonlyMap<ParsedJSONSchemaObject, ParsedJSONSchemaObject>;
@@ -272,7 +274,39 @@ function isComposite(schema: ParsedJSONSchemaObject): boolean {
 
 	const generated = withoutAlwaysValidAnyOf(schema);
 
-	return compositeKeywords.some((keyword) => generated[keyword] !== undefined);
+	return (
+		!isAnnotatedReference(generated) &&
+		compositeKeywords.some((keyword) => generated[keyword] !== undefined)
+	);
+}
+
+/**
+ * True for `{ description, allOf: [{ $ref }] }`, the way draft-07 tools such as
+ * schemars keep annotations on a reference whose siblings the dialect ignores.
+ * It is generated as the reference with its annotations, e.g.
+ * `Shape.meta({ … })`, which is no longer than a reference to a declaration.
+ */
+function isAnnotatedReference(schema: ParsedJSONSchemaObject): boolean {
+	const { allOf, ...siblings } = schema;
+
+	return (
+		Array.isArray(allOf) &&
+		allOf.length === 1 &&
+		isBareReference(allOf[0]) &&
+		Object.keys(siblings).every((keyword) => ANNOTATION_KEYWORDS.has(keyword))
+	);
+}
+
+/** True for a `$ref` that is generated as nothing but the reference. */
+function isBareReference(schema: unknown): boolean {
+	if (!isParsedJSONSchemaObject(schema) || !isRefNode(schema)) {
+		return false;
+	}
+
+	return (
+		ignoresRefSiblings(schema, dialectOf(schema)) ||
+		Object.keys(schema).every((keyword) => keyword === '$ref' || ANNOTATION_KEYWORDS.has(keyword))
+	);
 }
 
 /**

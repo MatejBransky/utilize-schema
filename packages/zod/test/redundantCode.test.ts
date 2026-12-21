@@ -651,3 +651,115 @@ describe('an inline subschema repeated without a named schema', () => {
 		expect(Root.safeParse([{ a: [[1]] }]).success).toBe(false);
 	});
 });
+
+const shapeType = (description: string): JSONSchema => ({
+	description,
+	allOf: [{ $ref: '#/definitions/ShapeType' }],
+});
+
+const withShapeType = (description: string): JSONSchema => ({
+	type: 'object',
+	properties: { shapeType: shapeType(description) },
+	required: ['shapeType'],
+});
+
+describe('a repeated $ref wrapped in allOf to keep its annotations', () => {
+	test('refers to the schema with its annotations wherever it appears', async () => {
+		await expect(
+			generateCode({
+				type: 'object',
+				properties: {
+					service: { $ref: '#/definitions/Service' },
+					element: { $ref: '#/definitions/Element' },
+					scale: { $ref: '#/definitions/Scale' },
+					feature: { $ref: '#/definitions/Feature' },
+				},
+				definitions: {
+					ShapeType: { type: 'string', enum: ['any', 'point', 'line'] },
+					Service: withShapeType('Always holds any'),
+					Element: withShapeType('Always holds any'),
+					Scale: withShapeType('The shape of the scale'),
+					Feature: withShapeType('The shape of the scale'),
+				},
+			})
+		).toMatchCode(ts`
+			export const ShapeType = z.enum(['any', 'point', 'line']);
+			export type ShapeType = z.infer<typeof ShapeType>;
+
+			export const Feature = z.object({
+				shapeType: ShapeType.meta({ description: 'The shape of the scale' }),
+			});
+			export type Feature = z.infer<typeof Feature>;
+
+			export const Scale = z.object({
+				shapeType: ShapeType.meta({ description: 'The shape of the scale' }),
+			});
+			export type Scale = z.infer<typeof Scale>;
+
+			export const Element = z.object({
+				shapeType: ShapeType.meta({ description: 'Always holds any' }),
+			});
+			export type Element = z.infer<typeof Element>;
+
+			export const Service = z.object({
+				shapeType: ShapeType.meta({ description: 'Always holds any' }),
+			});
+			export type Service = z.infer<typeof Service>;
+
+			export const Root = z.object({
+				service: Service.optional(),
+				element: Element.optional(),
+				scale: Scale.optional(),
+				feature: Feature.optional(),
+			});
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test.each<[string, JSONSchema]>([
+		[
+			'a title and examples',
+			{ title: 'Shape', examples: ['any'], allOf: [{ $ref: '#/definitions/ShapeType' }] },
+		],
+		['a default', { default: 'any', allOf: [{ $ref: '#/definitions/ShapeType' }] }],
+		['an annotated $ref', { allOf: [{ $ref: '#/definitions/ShapeType', description: 'A shape' }] }],
+	])('declares nothing for a wrapper with %s', async (_, wrapper) => {
+		const code = await generateCode({
+			type: 'object',
+			properties: { a: structuredClone(wrapper), b: structuredClone(wrapper) },
+			definitions: { ShapeType: { type: 'string', enum: ['any', 'point', 'line'] } },
+		});
+
+		expect(code).not.toMatch(/^export const (?!ShapeType |Root )/m);
+		expect(code).toMatch(/a: ShapeType\b/);
+		expect(code).toMatch(/b: ShapeType\b/);
+	});
+
+	test.each<[string, JSONSchema]>([
+		['two references', { allOf: [{ $ref: '#/definitions/A' }, { $ref: '#/definitions/B' }] }],
+		['a constraint next to it', { allOf: [{ $ref: '#/definitions/A' }], minProperties: 1 }],
+	])('still declares a repeated allOf with %s', async (_, schema) => {
+		const code = await generateCode({
+			type: 'object',
+			properties: { first: structuredClone(schema), second: structuredClone(schema) },
+			definitions: {
+				A: { type: 'object', properties: { a: { type: 'string' } } },
+				B: { type: 'object', properties: { b: { type: 'string' } } },
+			},
+		});
+
+		expect(code).toMatch(/^export const First = /m);
+		expect(code).toContain('first: First.optional(), second: First.optional()');
+	});
+
+	test('validates every place it appears', async () => {
+		const Root = await compileToZod({
+			type: 'object',
+			properties: { a: shapeType('First'), b: shapeType('Second') },
+			definitions: { ShapeType: { type: 'string', enum: ['any', 'point', 'line'] } },
+		});
+
+		expect(Root.safeParse({ a: 'point', b: 'line' }).success).toBe(true);
+		expect(Root.safeParse({ a: 'point', b: 'circle' }).success).toBe(false);
+	});
+});
