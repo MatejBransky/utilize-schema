@@ -185,8 +185,11 @@ different `const` on the same required property. Otherwise it uses the
 `runtimeImport`). An inline subschema that is identical to a standalone schema
 is generated as a reference to it. An inline subschema with subschemas of its
 own (properties, items, a combinator) that appears more than once without a
-standalone schema is declared once and referenced wherever it appears. An
-`anyOf` with a branch that accepts every
+standalone schema is declared once, as a `const` local to the generated module
+without an export or a type, and referenced wherever it appears. A `$ref`
+wrapped only to keep its annotations, such as
+`{ "description": "…", "allOf": [{ "$ref": "#/definitions/Shape" }] }`, stays
+inline as `Shape.meta({ … })`. An `anyOf` with a branch that accepts every
 value, such as `anyOf: [X, {}]`, is left out: it never rejects a value, so
 `.parse()` returns what the rest of the schema keeps.
 
@@ -206,8 +209,8 @@ key or the file name, and its type uses the same name. A repeated inline
 subschema that is declared once is named by its `$id` or `title`, else after
 the place it first appears, e.g. `TagsItem` for the items of a `tags` property;
 names of standalone schemas take precedence, so it gets a numeric suffix when
-its name is taken. `customNameResolver`, `schemaName` and `typeName` apply to it
-like to any other declaration. Pass `schemaName` or
+its name is taken. `customNameResolver` and `schemaName` apply to it like to
+any other declaration; it has no exported type. Pass `schemaName` or
 `typeName` to rewrite one of them. Both callbacks receive the resolved name, so
 a suffix only has to describe the difference:
 
