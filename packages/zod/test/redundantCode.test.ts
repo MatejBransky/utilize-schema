@@ -324,6 +324,19 @@ describe('an anyOf with a branch that accepts every value', () => {
 	});
 });
 
+/** An externally tagged enum variant as schemars writes it. */
+const proxyVariant = (key: string): JSONSchema => ({
+	type: 'object',
+	properties: { [key]: { type: 'string' } },
+	required: [key],
+	additionalProperties: false,
+});
+
+const proxy: JSONSchema = {
+	description: 'A proxy definition',
+	oneOf: [proxyVariant('socksv4'), proxyVariant('socksv5'), proxyVariant('http')],
+};
+
 describe('a oneOf whose branches cannot match the same value', () => {
 	test('different consts become a plain union', async () => {
 		await expect(
@@ -354,6 +367,97 @@ describe('a oneOf whose branches cannot match the same value', () => {
 			]);
 			export type Root = z.infer<typeof Root>;
 		`);
+	});
+
+	test('strict objects that each require a different key become a plain union', async () => {
+		await expect(generateCode(proxy)).toMatchCode(ts`
+			export const Root = z
+				.union([
+					z.strictObject({ socksv4: z.string() }),
+					z.strictObject({ socksv5: z.string() }),
+					z.strictObject({ http: z.string() }),
+				])
+				.meta({ description: 'A proxy definition' });
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('a strict object with patternProperties rejects the keys its patterns do not match', async () => {
+		const schema: JSONSchema = {
+			oneOf: [
+				proxyVariant('socks'),
+				{ ...proxyVariant('http'), patternProperties: { '^x-': { type: 'string' } } },
+			],
+		};
+		const Root = await compileToZod(schema);
+
+		expect(await generateCode(schema)).not.toContain('oneOfSchema');
+		expect(Root.safeParse({ socks: 'a' }).success).toBe(true);
+		expect(Root.safeParse({ http: 'a', 'x-trace': 'b' }).success).toBe(true);
+		expect(Root.safeParse({ http: 'a', socks: 'b' }).success).toBe(false);
+	});
+
+	test('follows a $ref to a strict object', async () => {
+		await expect(
+			generateCode({
+				oneOf: [
+					{ $ref: '#/definitions/Socks' },
+					{ ...proxyVariant('http'), properties: { http: { $ref: '#/definitions/Url' } } },
+				],
+				definitions: { Socks: proxyVariant('socks'), Url: { type: 'string' } },
+			})
+		).toMatchCode(ts`
+			export const Url = z.string();
+			export type Url = z.infer<typeof Url>;
+
+			export const Socks = z.strictObject({ socks: z.string() });
+			export type Socks = z.infer<typeof Socks>;
+
+			export const Root = z.union([Socks, z.strictObject({ http: Url })]);
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('keeps the exactly-one check when unevaluatedProperties lets a subschema add the key', async () => {
+		const evaluatesA: JSONSchema = {
+			type: 'object',
+			allOf: [{ properties: { a: { type: 'string' } } }],
+			unevaluatedProperties: false,
+		};
+		const schema: JSONSchema = {
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			oneOf: [
+				{ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+				evaluatesA,
+			],
+		};
+		const Root = await compileToZod(schema);
+
+		expect(await generateCode(schema)).toContain('oneOfSchema([');
+		expect(Root.safeParse({ a: 'x' }).success).toBe(false);
+	});
+
+	test('ignores patternProperties on a branch that accepts no objects', async () => {
+		await expect(
+			generateCode({
+				oneOf: [
+					proxyVariant('socks'),
+					{ type: 'string', additionalProperties: false, patternProperties: { '[': {} } },
+				],
+			})
+		).toMatchCode(ts`
+			export const Root = z.union([z.strictObject({ socks: z.string() }), z.string()]);
+			export type Root = z.infer<typeof Root>;
+		`);
+	});
+
+	test('the union of strict objects accepts exactly one variant', async () => {
+		const Root = await compileToZod(proxy);
+
+		expect(Root.safeParse({ socksv4: 'a' }).success).toBe(true);
+		expect(Root.safeParse({ http: 'b' }).success).toBe(true);
+		expect(Root.safeParse({ socksv4: 'a', http: 'b' }).success).toBe(false);
+		expect(Root.safeParse({}).success).toBe(false);
 	});
 
 	test('branches of different types become a plain union', async () => {
@@ -402,6 +506,26 @@ describe('a oneOf whose branches cannot match the same value', () => {
 			],
 		],
 		['a branch has no constraint', [{ const: 'a' }, {}]],
+		[
+			'the objects are not strict',
+			[
+				{ ...proxyVariant('socksv4'), additionalProperties: true },
+				{ ...proxyVariant('http'), additionalProperties: true },
+			],
+		],
+		[
+			'a strict object declares the key the other requires',
+			[
+				{
+					...proxyVariant('socksv4'),
+					properties: { socksv4: { type: 'string' }, http: { type: 'string' } },
+				},
+				{
+					...proxyVariant('http'),
+					properties: { socksv4: { type: 'string' }, http: { type: 'string' } },
+				},
+			],
+		],
 	])('keeps the exactly-one check when %s', async (_, oneOf) => {
 		expect(await generateCode({ oneOf })).toContain('oneOfSchema([');
 	});
