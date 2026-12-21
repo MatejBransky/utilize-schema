@@ -147,9 +147,18 @@ describe('areMutuallyExclusive', () => {
 				{ ...strictVariant('b'), type: undefined },
 			],
 			[
-				'a required key accepts a missing value',
+				'the schema of a required key has no type, const or enum',
 				strictVariant('a', { properties: { a: {} } }),
 				strictVariant('b', { properties: { b: true } }),
+			],
+			[
+				'a required key has a default on a branch of its anyOf',
+				strictVariant('a', {
+					properties: { a: { anyOf: [{ type: 'string', default: 'a' }, { type: 'number' }] } },
+				}),
+				strictVariant('b', {
+					properties: { b: { anyOf: [{ type: 'string', default: 'b' }, { type: 'number' }] } },
+				}),
 			],
 			[
 				'a required key has a default',
