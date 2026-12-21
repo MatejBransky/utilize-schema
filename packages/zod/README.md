@@ -92,9 +92,10 @@ await compile({
 - `formatMode` — what `format` becomes in the generated code. `'assert'`
   (default) turns known formats into validation (`.iso.date()`, `url` patterns,
   RFC 3339 date-time and URI validators, …); `'annotate'` keeps `format` as
-  `.meta({ format })`. Unknown formats stay annotations in both modes. A format
-  that needs structural validation is imported once from
-  `@utilize/json-schema/formats` and reused by every property that uses it.
+  `.meta({ format })`. Unknown formats stay annotations in both modes (see
+  `unknownFormats` to drop them). A format that needs structural validation is
+  imported once from `@utilize/json-schema/formats` and reused by every
+  property that uses it.
   Validation follows the JSON Schema format definitions, so `time` requires an
   RFC 3339 offset and `uri`, `email` and `hostname` are stricter than their
   target helpers.
