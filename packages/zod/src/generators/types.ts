@@ -52,8 +52,10 @@ export type CustomSchemaResolver = (schema: ParsedJSONSchemaObject) => string | 
  */
 export type GenerateSchemaOptions = {
 	/**
-	 * Whether `format` goes into `.meta()`. Off for the branches of a type array:
-	 * the union carries the format once, while a string branch still validates it.
+	 * Whether `format` goes into `.meta()`. Off for a copy of a node that the node
+	 * itself annotates (the branches of a type array, the siblings of a `$ref` or
+	 * combinator, the typed checks of a schema without `type`): the node carries
+	 * the format once, while a string copy still validates it.
 	 */
 	annotateFormat?: boolean;
 };
