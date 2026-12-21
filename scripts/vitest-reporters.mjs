@@ -1,6 +1,12 @@
 import { join, resolve } from 'node:path';
 
-/** Reporters shared by every Vitest workspace, with opt-in static CI artifacts. */
+/**
+ * Reporters shared by every Vitest workspace, with opt-in static CI artifacts.
+ *
+ * @param {string} title
+ * @param {string} workspace
+ * @returns {Array<string | [string, Record<string, unknown>]>}
+ */
 export function createReporters(title, workspace) {
 	const reporters = [
 		'default',
