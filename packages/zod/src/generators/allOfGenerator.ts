@@ -1,6 +1,7 @@
 import { expectDefined } from '@utilize/json-schema';
 import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
 
+import { withClosedKeysCheck } from './closedKeys';
 import { createGenerator } from './createGenerator';
 import type { ExpressionGenerator } from './createGenerator';
 
@@ -23,9 +24,11 @@ export const allOfGenerator: ExpressionGenerator = createGenerator<AllOfSchema>(
 
 		const [first, ...rest] = schema.allOf.map((subschema) => generateSchema(subschema, context));
 
-		return rest.reduce(
+		const intersection = rest.reduce(
 			(expression, next) => ts`z.intersection(${expression},${NEWLINE}${next})`,
 			expectDefined(first)
 		);
+
+		return withClosedKeysCheck(intersection, schema.allOf);
 	}
 );

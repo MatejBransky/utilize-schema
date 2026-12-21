@@ -14,13 +14,9 @@ export const knownFailuresByDialect: KnownFailuresByDialect = {
 	'draft-03': [],
 	'draft-04': [],
 	'draft-06': [],
-	'2019-09': [
-		...remainingRuntimeFailures2019,
-		'unevaluatedProperties.json :: unevaluatedProperties with boolean schemas (1 failed)',
-	],
+	'2019-09': [...remainingRuntimeFailures2019],
 	'2020-12': [
 		...remainingRuntimeFailures2020,
 		'dynamicRef.json :: A $ref to a $dynamicAnchor in the same schema resource behaves like a normal $ref to an $anchor (1 failed)',
-		'unevaluatedProperties.json :: unevaluatedProperties with boolean schemas (1 failed)',
 	],
 };

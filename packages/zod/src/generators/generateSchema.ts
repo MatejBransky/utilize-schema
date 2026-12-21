@@ -2,6 +2,7 @@ import { dialectOf } from '@utilize/json-schema';
 import type { Dialect, ParsedJSONSchema, ParsedJSONSchemaObject } from '@utilize/json-schema';
 
 import { withoutAlwaysValidAnyOf } from './alwaysValidAnyOf';
+import { withClosedKeysCheck } from './closedKeys';
 import type { Recursion } from './createGenerator';
 import { renderShape } from './objectGenerator';
 import { refGenerator, referenceTo } from './refGenerator';
@@ -139,7 +140,10 @@ function generateCore(
 			const rest = refSiblingConstraints(schema);
 
 			if (rest) {
-				return ts`z.intersection(${reference},${NEWLINE}${generateSchema(rest, context, siblingPart)})`;
+				return withClosedKeysCheck(
+					ts`z.intersection(${reference},${NEWLINE}${generateSchema(rest, context, siblingPart)})`,
+					[schema, rest]
+				);
 			}
 		}
 
@@ -151,11 +155,15 @@ function generateCore(
 	if (parts) {
 		const main = generateCore(parts.main, context);
 
+		// Only a reference to an object that is not closed is extended.
 		if (options.extendReference) {
 			return ts`${main}.extend(${renderShape(parts.rest, context, generateSchema)})`;
 		}
 
-		return ts`z.intersection(${main},${NEWLINE}${generateSchema(parts.rest, context, siblingPart)})`;
+		return withClosedKeysCheck(
+			ts`z.intersection(${main},${NEWLINE}${generateSchema(parts.rest, context, siblingPart)})`,
+			[parts.main, parts.rest]
+		);
 	}
 
 	return selectGenerator(schema, context.dialect).generate(schema, context, recursion);
