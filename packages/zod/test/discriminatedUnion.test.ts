@@ -370,6 +370,16 @@ describe('keep a plain union', () => {
 		expect(Root.safeParse({ constructor: 'b' }).success).toBe(true);
 		expect(Root.safeParse({}).success).toBe(false);
 	});
+
+	test('when a branch checks __proto__ on the raw input', async () => {
+		const Root = await compileToZod(
+			{ anyOf: [tagged('a', { additionalProperties: { type: 'number' } }), tagged('b')] },
+			{ protoKeys: 'validate' }
+		);
+
+		expect(Root.safeParse(JSON.parse('{ "kind": "a", "__proto__": 1 }')).success).toBe(true);
+		expect(Root.safeParse(JSON.parse('{ "kind": "a", "__proto__": "x" }')).success).toBe(false);
+	});
 });
 
 describe('the discriminator keyword', () => {
