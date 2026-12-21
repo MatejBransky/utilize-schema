@@ -195,8 +195,12 @@ The generated `Value` alias is internal; use the exported type in your own
 code.
 
 `oneOf` becomes a plain `z.union()` when no value can match two branches:
-different `const` or `enum` values, different types, or objects with a
-different `const` on the same required property. Otherwise it uses the
+different `const` or `enum` values, different types, objects with a different
+`const` on the same required property, or objects where one branch requires a
+key that the other rejects with `additionalProperties: false`, as schemars
+writes externally tagged enums (`{ "socksv4": … }` or `{ "http": … }`). A
+required key only counts when its schema has a `type`, `const` or `enum` and no
+`default`. Otherwise it uses the
 `oneOfSchema` helper, which checks that exactly one branch matches (see
 `runtimeImport`). An inline subschema that is identical to a standalone schema
 is generated as a reference to it. An inline subschema with subschemas of its
