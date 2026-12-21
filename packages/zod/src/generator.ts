@@ -20,9 +20,10 @@ import type {
 	FormatMap,
 	FormatMode,
 	GeneratorContext,
+	ProtoKeys,
 } from './generators/types';
 
-export type { CustomSchemaResolver, FormatMap, FormatMode } from './generators/types';
+export type { CustomSchemaResolver, FormatMap, FormatMode, ProtoKeys } from './generators/types';
 import { allocateName, mapDeclarationNames, resolveHoistedName, resolveName } from './resolveName';
 import type { CustomNameResolver, DeclarationNames, NameMapper } from './resolveName';
 import { isResolvedByCaller, NEWLINE, ts } from './utils';
@@ -55,6 +56,14 @@ export interface GenerateOptions {
 	 * `@utilize/zod/runtime`, instead of declaring its own copy in every file.
 	 */
 	runtimeImport?: string;
+	/**
+	 * Whether `additionalProperties` and `patternProperties` check an own
+	 * `__proto__` key in the input: `ignore` (default) leaves it to Zod, which
+	 * skips the key and drops it from the parsed value; `validate` checks the
+	 * raw input as JSON Schema expects, at the cost of a larger schema whose
+	 * input type is `any`.
+	 */
+	protoKeys?: ProtoKeys;
 }
 
 /** Names the generated code uses besides the declarations. */
@@ -124,6 +133,7 @@ export function generate(root: ParsedJSONSchema, options: GenerateOptions = {}):
 		declarationOf: (schema) => copies.get(schema),
 		dialect: dialectOf(root),
 		customSchemaResolver: options.customSchemaResolver,
+		protoKeys: options.protoKeys,
 		formatOf: (format) => formatNameFor(format, formatNames, usedNames),
 	};
 

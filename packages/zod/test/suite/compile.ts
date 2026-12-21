@@ -8,6 +8,9 @@ import { z } from 'zod';
 import { generate } from '../../src/generator';
 import type { FormatMode } from '../../src/generator';
 
+/** The suite measures full JSON Schema conformance, so an own `__proto__` key is checked too. */
+const SUITE_PROTO_KEYS = 'validate';
+
 /**
  * Compiles a schema to a Zod schema in memory: the generated code is evaluated
  * with `z` in scope (see `evaluateGeneratedCode`).
@@ -31,6 +34,7 @@ export async function compileToZodSchema(
 	const code = generate(root, {
 		importZod: false,
 		formatMode,
+		protoKeys: SUITE_PROTO_KEYS,
 		customNameResolver: nameRootSchema,
 	});
 

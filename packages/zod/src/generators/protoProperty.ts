@@ -1,3 +1,5 @@
+import type { GeneratorContext } from './types';
+
 import { ts } from '../utils';
 
 export interface ProtoInputCheck {
@@ -7,6 +9,11 @@ export interface ProtoInputCheck {
 	valueExpressions: string[];
 	/** Reject a present own `__proto__` as an unrecognized key. */
 	rejectAsAdditional?: boolean;
+}
+
+/** True when `additionalProperties` and `patternProperties` have to check an own `__proto__` key. */
+export function validatesProtoKeys(context: GeneratorContext): boolean {
+	return context.protoKeys === 'validate';
 }
 
 /**

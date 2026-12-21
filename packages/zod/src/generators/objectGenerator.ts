@@ -4,7 +4,8 @@ import type { ParsedJSONSchema, ParsedJSONSchemaObject } from '@utilize/json-sch
 import { createGenerator } from './createGenerator';
 import type { ExpressionGenerator } from './createGenerator';
 import type { Recursion } from './createGenerator';
-import { protoInputCheck } from './protoProperty';
+import { protoInputCheck, validatesProtoKeys } from './protoProperty';
+import type { ProtoInputCheck } from './protoProperty';
 import type { GeneratorContext } from './types';
 
 import { unicodePattern } from '../regex';
@@ -179,10 +180,10 @@ function renderObjectExpression(
  * returns a check for the raw input, which still has the property when the
  * value comes from JSON, or an empty string when the schema does not use it.
  *
- * `patternProperties` and `additionalProperties` apply to `__proto__` like to
- * any other key, but Zod's catchall skips it as well, so they are checked here
- * too. The key is constant, so a pattern that matches it is known at
- * generation time.
+ * A `__proto__` that the schema names is always checked, because the schema
+ * asks for it explicitly. `patternProperties` and `additionalProperties` apply
+ * to the key only with `protoKeys: 'validate'`: every record and catchall would
+ * otherwise pay for a key that the parsed value never contains.
  */
 function protoPropertyCheck(
 	schema: ParsedJSONSchemaObject,
@@ -192,92 +193,60 @@ function protoPropertyCheck(
 	const properties = schema.properties ?? {};
 	const declared = Object.hasOwn(properties, PROTO);
 	const required = schema.required?.includes(PROTO) ?? false;
-	const patterns = Object.entries(schema.patternProperties ?? {});
-	const matchingPatterns = patterns.filter(([pattern]) =>
-		unicodePattern(pattern, 'patternProperties').test(PROTO)
-	);
-	const additionalProperties = schema.additionalProperties;
-	const additionalSchema = protoAdditionalSchema(
-		declared,
-		matchingPatterns,
-		additionalProperties,
-		context,
-		generateSchema
-	);
-	const additionalRejection = protoAdditionalRejection(
-		declared,
-		matchingPatterns,
-		patterns,
-		additionalProperties
-	);
+	const keywordCheck = validatesProtoKeys(context)
+		? protoKeywordCheck(schema, declared, context, generateSchema)
+		: NO_KEYWORD_CHECK;
+	const valueExpressions = [
+		...(declared ? [generateSchema(properties[PROTO], context)] : []),
+		...keywordCheck.valueExpressions,
+	];
 
-	if (
-		!needsProtoCheck(
-			declared,
-			required,
-			matchingPatterns.length,
-			additionalSchema,
-			additionalRejection
-		)
-	) {
+	if (!required && valueExpressions.length === 0 && !keywordCheck.rejectAsAdditional) {
 		return '';
 	}
 
 	return protoInputCheck({
 		required,
-		rejectAsAdditional: additionalRejection,
-		valueExpressions: [
-			declared ? generateSchema(properties[PROTO], context) : '',
-			...matchingPatterns.map(([, subschema]) => generateSchema(subschema, context)),
-			additionalSchema,
-		].filter(Boolean),
+		rejectAsAdditional: keywordCheck.rejectAsAdditional,
+		valueExpressions,
 	});
 }
 
-function protoAdditionalSchema(
+type ProtoKeywordCheck = Pick<ProtoInputCheck, 'valueExpressions' | 'rejectAsAdditional'>;
+
+const NO_KEYWORD_CHECK: ProtoKeywordCheck = { valueExpressions: [], rejectAsAdditional: false };
+
+/**
+ * What `patternProperties` and `additionalProperties` require of an own
+ * `__proto__` key. The key is constant, so a pattern that matches it is known
+ * at generation time.
+ */
+function protoKeywordCheck(
+	schema: ParsedJSONSchemaObject,
 	declared: boolean,
-	matchingPatterns: [string, ParsedJSONSchemaObject][],
-	additionalProperties: ParsedJSONSchemaObject['additionalProperties'],
 	context: GeneratorContext,
 	generateSchema: Recursion['generateSchema']
-): string {
-	// A matching pattern covers the key, so `additionalProperties` does not.
-	return !declared &&
-		matchingPatterns.length === 0 &&
-		isSchemaObject<ParsedJSONSchemaObject>(additionalProperties)
-		? generateSchema(additionalProperties, context)
-		: '';
-}
-
-function protoAdditionalRejection(
-	declared: boolean,
-	matchingPatterns: [string, ParsedJSONSchemaObject][],
-	patterns: [string, ParsedJSONSchemaObject][],
-	additionalProperties: ParsedJSONSchemaObject['additionalProperties']
-): boolean {
-	// Without patterns, `z.strictObject` reports the key itself.
-	return (
-		!declared &&
-		matchingPatterns.length === 0 &&
-		patterns.length > 0 &&
-		additionalProperties === false
+): ProtoKeywordCheck {
+	const patterns = Object.entries(schema.patternProperties ?? {});
+	const matchingPatterns = patterns.filter(([pattern]) =>
+		unicodePattern(pattern, 'patternProperties').test(PROTO)
 	);
-}
+	const additionalProperties = schema.additionalProperties;
+	// A declared or matching key is not an additional one.
+	const isAdditional = !declared && matchingPatterns.length === 0;
+	const additionalSchema =
+		isAdditional && isSchemaObject<ParsedJSONSchemaObject>(additionalProperties)
+			? [generateSchema(additionalProperties, context)]
+			: [];
 
-function needsProtoCheck(
-	declared: boolean,
-	required: boolean,
-	matchingPatternCount: number,
-	additionalSchema: string,
-	additionalRejection: boolean
-): boolean {
-	return (
-		declared ||
-		required ||
-		matchingPatternCount > 0 ||
-		additionalSchema !== '' ||
-		additionalRejection
-	);
+	return {
+		valueExpressions: [
+			...matchingPatterns.map(([, subschema]) => generateSchema(subschema, context)),
+			...additionalSchema,
+		],
+		// Without patterns, `z.strictObject` reports the key itself.
+		rejectAsAdditional: isAdditional && patterns.length > 0 && additionalProperties === false,
+	};
 }
 
 /** True when Zod could find a declared key on `Object.prototype`. */
