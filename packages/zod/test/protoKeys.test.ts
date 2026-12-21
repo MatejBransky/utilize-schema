@@ -83,6 +83,28 @@ describe('protoKeys', () => {
 			expect(Root.safeParse(JSON.parse('{ "__proto__": "text" }')).success).toBe(false);
 			expect(Root.safeParse({}).success).toBe(false);
 		});
+
+		test('checks a required __proto__ against additionalProperties', async () => {
+			const Root = await compileToZod({
+				type: 'object',
+				required: ['__proto__'],
+				additionalProperties: { type: 'number' },
+			});
+
+			expect(Root.safeParse(JSON.parse('{ "__proto__": 12 }')).success).toBe(true);
+			expect(Root.safeParse(JSON.parse('{ "__proto__": "text" }')).success).toBe(false);
+		});
+
+		test('checks a declared __proto__ against a matching pattern too', async () => {
+			const Root = await compileToZod({
+				type: 'object',
+				properties: { ['__proto__']: { type: 'number' } },
+				patternProperties: { '^__': { minimum: 10 } },
+			});
+
+			expect(Root.safeParse(JSON.parse('{ "__proto__": 12 }')).success).toBe(true);
+			expect(Root.safeParse(JSON.parse('{ "__proto__": 5 }')).success).toBe(false);
+		});
 	});
 
 	describe("'validate'", () => {

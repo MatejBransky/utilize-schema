@@ -180,10 +180,11 @@ function renderObjectExpression(
  * returns a check for the raw input, which still has the property when the
  * value comes from JSON, or an empty string when the schema does not use it.
  *
- * A `__proto__` that the schema names is always checked, because the schema
- * asks for it explicitly. `patternProperties` and `additionalProperties` apply
- * to the key only with `protoKeys: 'validate'`: every record and catchall would
- * otherwise pay for a key that the parsed value never contains.
+ * A `__proto__` that the schema names in `properties` or `required` is always
+ * checked in full, because the schema asks for it explicitly. Otherwise
+ * `patternProperties` and `additionalProperties` apply to the key only with
+ * `protoKeys: 'validate'`: every record and catchall would pay for a key that
+ * the parsed value never contains.
  */
 function protoPropertyCheck(
 	schema: ParsedJSONSchemaObject,
@@ -193,9 +194,10 @@ function protoPropertyCheck(
 	const properties = schema.properties ?? {};
 	const declared = Object.hasOwn(properties, PROTO);
 	const required = schema.required?.includes(PROTO) ?? false;
-	const keywordCheck = validatesProtoKeys(context)
-		? protoKeywordCheck(schema, declared, context, generateSchema)
-		: NO_KEYWORD_CHECK;
+	const keywordCheck =
+		declared || required || validatesProtoKeys(context)
+			? protoKeywordCheck(schema, declared, context, generateSchema)
+			: NO_KEYWORD_CHECK;
 	const valueExpressions = [
 		...(declared ? [generateSchema(properties[PROTO], context)] : []),
 		...keywordCheck.valueExpressions,
