@@ -104,6 +104,14 @@ describe('areMutuallyExclusive', () => {
 
 		test.each<[string, JSONSchema, JSONSchema]>([
 			[
+				'a subschema of the strict branch can evaluate the key',
+				{ ...strictVariant('a'), additionalProperties: undefined },
+				strictVariant('b', {
+					unevaluatedProperties: false,
+					allOf: [{ properties: { a: { type: 'string' } } }],
+				}),
+			],
+			[
 				'the branches allow additional properties',
 				{ ...strictVariant('a'), additionalProperties: undefined },
 				{ ...strictVariant('b'), additionalProperties: undefined },

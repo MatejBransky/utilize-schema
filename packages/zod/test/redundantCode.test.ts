@@ -418,6 +418,25 @@ describe('a oneOf whose branches cannot match the same value', () => {
 		`);
 	});
 
+	test('keeps the exactly-one check when unevaluatedProperties lets a subschema add the key', async () => {
+		const evaluatesA: JSONSchema = {
+			type: 'object',
+			allOf: [{ properties: { a: { type: 'string' } } }],
+			unevaluatedProperties: false,
+		};
+		const schema: JSONSchema = {
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			oneOf: [
+				{ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] },
+				evaluatesA,
+			],
+		};
+		const Root = await compileToZod(schema);
+
+		expect(await generateCode(schema)).toContain('oneOfSchema([');
+		expect(Root.safeParse({ a: 'x' }).success).toBe(false);
+	});
+
 	test('the union of strict objects accepts exactly one variant', async () => {
 		const Root = await compileToZod(proxy);
 

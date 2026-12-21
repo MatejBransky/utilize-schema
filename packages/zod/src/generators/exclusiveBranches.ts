@@ -1,4 +1,4 @@
-import { dialectOf, isKeywordApplicable, Meta } from '@utilize/json-schema';
+import { dialectOf, isKeywordApplicable, Meta, schemaRecord } from '@utilize/json-schema';
 import type {
 	Dialect,
 	JSONSchemaTypeName,
@@ -15,6 +15,9 @@ import { unicodePattern } from '../regex';
  * strict branch rejects it depends on more than the keywords read here.
  */
 const PROTO = '__proto__';
+
+/** Keywords whose subschemas can evaluate properties of the object they apply to. */
+const KEY_EVALUATING_KEYWORDS = ['allOf', 'anyOf', 'oneOf', 'if', 'dependencies'] as const;
 
 /**
  * What a branch can accept at most, read from its `const`, `enum`, `type`,
@@ -180,7 +183,7 @@ function isAlwaysPresent(declared: boolean, shape: BranchShape | undefined): boo
 }
 
 function closedKeys(schema: ParsedJSONSchemaObject): BranchShape['allowsKey'] {
-	if (schema.additionalProperties !== false) {
+	if (schema.additionalProperties !== false || mayEvaluateOtherKeys(schema)) {
 		return undefined;
 	}
 
@@ -193,6 +196,20 @@ function closedKeys(schema: ParsedJSONSchemaObject): BranchShape['allowsKey'] {
 		key === PROTO ||
 		Object.hasOwn(properties, key) ||
 		patterns.some((pattern) => pattern.test(key));
+}
+
+/**
+ * True when `additionalProperties: false` may stand for `unevaluatedProperties`,
+ * which the parser maps to it, and a subschema next to it can evaluate keys
+ * that `properties` does not declare. Those keys are allowed after all.
+ */
+function mayEvaluateOtherKeys(schema: ParsedJSONSchemaObject): boolean {
+	const record = schemaRecord(schema);
+
+	return (
+		schema.unevaluatedProperties !== undefined &&
+		KEY_EVALUATING_KEYWORDS.some((keyword) => record[keyword] !== undefined)
+	);
 }
 
 function areDisjoint(left: BranchShape, right: BranchShape): boolean {
