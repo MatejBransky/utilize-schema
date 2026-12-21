@@ -17,6 +17,15 @@ export type FormatMap = Record<string, string>;
 export type FormatMode = 'annotate' | 'assert';
 
 /**
+ * What happens to a `format` the generator does not know: one that is neither
+ * a JSON Schema format nor a Zod string format it can validate (`url`,
+ * `base64`, `cuid`, …) nor a key of `formatMap`. `annotate` (the default)
+ * keeps it as `.meta({ format })`; `drop` leaves it out, so number formats
+ * like `double` or `uint8` from schemars add no metadata.
+ */
+export type UnknownFormats = 'annotate' | 'drop';
+
+/**
  * How an own `__proto__` key in the input is checked against
  * `additionalProperties` and `patternProperties`. Zod skips that key when it
  * parses a record or a catchall and leaves it out of the parsed value.
@@ -69,6 +78,8 @@ export type GeneratorContext = {
 	formatMap?: FormatMap;
 	/** Whether `format` becomes a validation or only metadata. Defaults to `annotate`. */
 	formatMode?: FormatMode;
+	/** Whether a format the generator does not know stays metadata. Defaults to `annotate`. */
+	unknownFormats?: UnknownFormats;
 	/** Emits a caller-provided expression before the built-in generator runs. */
 	customSchemaResolver?: CustomSchemaResolver;
 	/** Whether `additionalProperties` and `patternProperties` check an own `__proto__` key. Defaults to `ignore`. */

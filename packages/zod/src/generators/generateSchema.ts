@@ -6,6 +6,7 @@ import type { Recursion } from './createGenerator';
 import { refGenerator, referenceTo } from './refGenerator';
 import { composedSchemaParts, refSiblingConstraints } from './schemaParts';
 import { selectGenerator } from './selectGenerator';
+import { isKnownFormat } from './stringGenerator';
 import type { GenerateSchemaOptions, GeneratorContext } from './types';
 
 import { applyRefinements } from '../refinements';
@@ -59,7 +60,7 @@ function applySchemaDecorators(
 	options: GenerateSchemaOptions
 ): string {
 	let decorated = expression;
-	const format = options.annotateFormat === false ? undefined : schema.format;
+	const format = annotatedFormat(schema, context, options);
 
 	if (hasMetadata(schema, format)) {
 		decorated = withMetadata(decorated, schema, format);
@@ -85,6 +86,18 @@ function hasMetadata(schema: ParsedJSONSchemaObject, format: string | undefined)
 		schema.deprecated !== undefined ||
 		format !== undefined
 	);
+}
+
+function annotatedFormat(
+	{ format }: ParsedJSONSchemaObject,
+	context: GeneratorContext,
+	options: GenerateSchemaOptions
+): string | undefined {
+	if (format === undefined || options.annotateFormat === false) {
+		return undefined;
+	}
+
+	return context.unknownFormats === 'drop' && !isKnownFormat(format, context) ? undefined : format;
 }
 
 /** Passed to every keyword generator, so it can generate its subschemas. */
