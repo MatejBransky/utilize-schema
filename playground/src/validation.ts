@@ -61,9 +61,9 @@ function validateFile(parsed: ParsedFile, problems: Problem[]): void {
 }
 
 /** `$schema` URIs of the dialects older than draft-04. */
-const PRE_DRAFT_04_SCHEMA_URI = /draft-0[23]/;
+const PRE_DRAFT_04_SCHEMA_URI = /draft-0[123]/;
 
-/** Ajv 8 has no draft-02 or draft-03 meta-schema, so there is nothing to validate against. */
+/** Ajv 8 has no meta-schema before draft-04, so there is nothing to validate against. */
 function hasMetaSchema(schema: unknown): boolean {
 	return !(
 		isPlainObject(schema) &&
