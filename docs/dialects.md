@@ -131,9 +131,9 @@ them. That depends on the dialect:
   skip the ones that would change validation (see [Generation](#generation)).
   Annotations such as `deprecated`, `readOnly` and `examples` are neither
   reported nor skipped, so they work in every one of these dialects.
-- **draft-02 and draft-03** report every standard keyword the dialect does not
-  define. When the dialect was declared or forced, the keyword is also removed
-  before generation; as the fallback dialect it is kept best effort.
+- **draft-01, draft-02 and draft-03** report every standard keyword the dialect
+  does not define. When the dialect was declared or forced, the keyword is also
+  removed before generation; as the fallback dialect it is kept best effort.
 
 Valid keywords that no generator supports yet (`$dynamicRef`, `$recursiveRef`)
 always fail, whatever the policy.
@@ -245,8 +245,8 @@ keywords:
   `unevaluated*` and `$defs` only take effect in dialects that define them.
   With `'warn'` or `'ignore'` a foreign keyword is dropped, so the generated
   schema matches the standard instead of being stricter.
-  Draft-02 and draft-03 are stricter: every standard keyword they do not define
-  is removed before generation.
+  Draft-01, draft-02 and draft-03 are stricter: every standard keyword they do
+  not define is removed before generation.
 
 ## Metadata
 
