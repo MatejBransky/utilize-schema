@@ -560,6 +560,51 @@ describe('prepareSchema', () => {
 		).not.toThrow();
 	});
 
+	test('makes a draft-01 property optional through its $ref', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname: { type: 'string', optional: true } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			required: ['name'],
+			definitions: { nickname: { type: 'string' } },
+		});
+	});
+
+	test('reports and drops keywords from later drafts in draft-01', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'number',
+			multipleOf: 2,
+			uniqueItems: true,
+			patternProperties: { '^x': { type: 'string' } },
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual([
+			'multipleOf',
+			'uniqueItems',
+			'patternProperties',
+		]);
+		expect(schema).toEqual({ $schema: 'http://json-schema.org/draft-01/schema#', type: 'number' });
+	});
+
 	test('visits a shared schema node only once', () => {
 		const shared = { type: 'array', prefixItems: [{ type: 'string' }] };
 		const schema = {

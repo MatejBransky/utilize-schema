@@ -184,10 +184,7 @@ const LEGACY_INPUT_KEYWORDS = [
 	'contentEncoding',
 ] as const;
 
-const DRAFT_01_INPUT_KEYWORDS = new Set<string>([
-	...LEGACY_INPUT_KEYWORDS,
-	'maxDecimal',
-]);
+const DRAFT_01_INPUT_KEYWORDS = new Set<string>([...LEGACY_INPUT_KEYWORDS, 'maxDecimal']);
 
 const DRAFT_02_INPUT_KEYWORDS = new Set<string>([
 	...LEGACY_INPUT_KEYWORDS,

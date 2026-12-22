@@ -354,6 +354,37 @@ describe('draft-01 and draft-02', () => {
 		expect(Root.safeParse({ extended: [1, 1], untyped: [1, 1] }).success).toBe(true);
 	});
 
+	test('draft-01 optional on a $ref target leaves the property optional', async () => {
+		const nickname: JSONSchema & { optional: boolean } = { type: 'string', optional: true };
+		const schema = {
+			$schema: draft01,
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname },
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse({ name: 'x' }).success).toBe(true);
+		expect(Root.safeParse({}).success).toBe(false);
+	});
+
+	test('draft-01 ignores later-draft keywords with keywordPolicy ignore', async () => {
+		const schema = {
+			$schema: draft01,
+			type: 'number',
+			multipleOf: 2,
+			allOf: [{ minimum: 0 }],
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema, { keywordPolicy: 'ignore' });
+
+		expect(Root.safeParse(3).success).toBe(true);
+	});
+
 	test('draft-02 requires adds a property dependency', async () => {
 		const town: JSONSchema & { requires: string; optional: boolean } = {
 			type: 'string',

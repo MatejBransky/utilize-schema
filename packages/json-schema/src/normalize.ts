@@ -169,7 +169,7 @@ class SchemaNormalizer {
 		}
 		if (resolved.dialect.id === 'draft-03') {
 			this.draft03Required.hoist(node);
-		} else if (resolved.dialect.id === 'draft-02') {
+		} else if (resolved.dialect.id === 'draft-02' || resolved.dialect.id === 'draft-01') {
 			this.legacyOptional.hoist(node);
 		}
 
