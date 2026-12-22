@@ -119,8 +119,11 @@ await compile({
   keep generated code faithful to the declared dialect.
 - `keywordPolicy: 'ignore'` does not report foreign keywords.
 
-The policy only decides how foreign keywords are reported. The parser keeps
-them in the schema, and the generators skip them (see [Generation](#generation)).
+The policy only decides how foreign keywords are reported. When the dialect was
+declared or forced, a foreign keyword is removed from the normalized schema
+before generation, so the generators do not apply it (see
+[Generation](#generation)). A schema using the fallback dialect keeps
+later-draft keywords best effort, like `unevaluated*`.
 Valid keywords that no generator supports yet (`$dynamicRef`, `$recursiveRef`)
 always fail, whatever the policy.
 
@@ -226,11 +229,11 @@ keywords:
 - **Tuples** — `items[]` + `additionalItems` before 2020-12, `prefixItems` +
   `items` in 2020-12. The other shape is rejected by `keywordPolicy: 'error'`
   and ignored by `'warn'` / `'ignore'`.
-- **Keyword applicability** — `const`, `contains`, `propertyNames`,
-  `if`/`then`/`else`, `dependent*`, `minContains`, `maxContains`,
-  `unevaluated*` and `$defs` only take effect in dialects that define them.
-  With `'warn'` or `'ignore'` a foreign keyword is dropped, so the generated
-  schema matches the standard instead of being stricter.
+- **Keyword applicability** — the parser checks every standard keyword against
+  the dialect's own keyword set and drops a foreign keyword before
+  normalization. Keywords from a later draft therefore do not take effect in
+  an older dialect, and with `'warn'` or `'ignore'` the generated schema
+  matches the standard instead of being stricter.
 
 ## Metadata
 

@@ -343,6 +343,37 @@ describe('draft-02', () => {
 		expect(Root.safeParse(5.25).success).toBe(false);
 	});
 
+	test('draft-02 optional on a $ref target leaves the property optional', async () => {
+		const nickname: JSONSchema & { optional: boolean } = { type: 'string', optional: true };
+		const schema = {
+			$schema: draft02,
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname },
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse({ name: 'x' }).success).toBe(true);
+		expect(Root.safeParse({}).success).toBe(false);
+	});
+
+	test('draft-02 ignores later-draft keywords with keywordPolicy ignore', async () => {
+		const schema = {
+			$schema: draft02,
+			type: 'number',
+			multipleOf: 2,
+			allOf: [{ minimum: 0 }],
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema, { keywordPolicy: 'ignore' });
+
+		expect(Root.safeParse(3).success).toBe(true);
+	});
+
 	test.each([
 		['time', '08:30:06', '08:30:06Z'],
 		['ip-address', '192.168.0.1', '::1'],

@@ -250,6 +250,36 @@ describe('draft-02', () => {
 		expect(decode(Root, 5.25)).toBeUndefined();
 	});
 
+	test('draft-02 optional on a $ref target leaves the property optional', async () => {
+		const nickname: TestSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToSchema({
+			$schema: draft02,
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname },
+		} satisfies TestSchema);
+
+		expect(decode(Root, { name: 'x' })).toEqual({ name: 'x' });
+		expect(decode(Root, {})).toBeUndefined();
+	});
+
+	test('draft-02 ignores later-draft keywords with keywordPolicy ignore', async () => {
+		const Root = await compileToSchema(
+			{
+				$schema: draft02,
+				type: 'number',
+				multipleOf: 2,
+				allOf: [{ minimum: 0 }],
+			} satisfies TestSchema,
+			{ keywordPolicy: 'ignore' }
+		);
+
+		expect(decode(Root, 3)).toEqual(3);
+	});
+
 	test.each([
 		['time', '08:30:06', '08:30:06Z'],
 		['ip-address', '192.168.0.1', '::1'],

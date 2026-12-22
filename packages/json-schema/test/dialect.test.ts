@@ -317,6 +317,169 @@ describe('prepareSchema', () => {
 		});
 	});
 
+	test('makes a draft-02 property optional through its $ref', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname: { type: 'string', optional: true } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			required: ['name'],
+			definitions: { nickname: { type: 'string' } },
+		});
+	});
+
+	test('remembers a draft-02 optional flag when its target is normalized first', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			definitions: { nickname: { type: 'string', optional: true } },
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toHaveProperty('required', ['name']);
+	});
+
+	test('follows a draft-02 ref chain to an optional flag', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: { nickname: { $ref: '#/definitions/alias' } },
+			definitions: {
+				alias: { $ref: '#/definitions/nickname' },
+				nickname: { type: 'string', optional: true },
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).not.toHaveProperty('required');
+	});
+
+	test('stops at a draft-02 ref cycle and keeps the property required', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: { loop: { $ref: '#/definitions/a' } },
+			definitions: { a: { $ref: '#/definitions/b' }, b: { $ref: '#/definitions/a' } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toHaveProperty('required', ['loop']);
+	});
+
+	test('reports and drops keywords from later drafts in draft-02', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'number',
+			multipleOf: 2,
+			minProperties: 1,
+			maxProperties: 2,
+			patternProperties: { '^x': { type: 'string' } },
+			allOf: [{ minimum: 0 }],
+			anyOf: [{ maximum: 10 }],
+			oneOf: [{ type: 'number' }],
+			not: { type: 'string' },
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual([
+			'multipleOf',
+			'minProperties',
+			'maxProperties',
+			'patternProperties',
+			'allOf',
+			'anyOf',
+			'oneOf',
+			'not',
+		]);
+		expect(issues[0]).toMatchObject({
+			kind: 'unknown-keyword',
+			keyword: 'multipleOf',
+			dialect: 'draft-02',
+		});
+		expect(schema).toEqual({ $schema: 'http://json-schema.org/draft-02/schema#', type: 'number' });
+	});
+
+	test('rejects later-draft keywords in draft-02 with keywordPolicy error', () => {
+		expect(() =>
+			prepareSchema(
+				{
+					$schema: 'http://json-schema.org/draft-02/schema#',
+					type: 'number',
+					multipleOf: 2,
+				},
+				{ keywordPolicy: 'error' }
+			)
+		).toThrow(/"multipleOf" is not part of draft-02/);
+	});
+
+	test('reports and drops later-draft keywords in draft-03', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'number',
+			multipleOf: 2,
+			allOf: [{ minimum: 0 }],
+			not: { type: 'string' },
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual(['multipleOf', 'allOf', 'not']);
+		expect(schema).toEqual({ $schema: 'http://json-schema.org/draft-03/schema#', type: 'number' });
+	});
+
+	test('keeps later-draft keywords when the dialect is only a fallback', () => {
+		const schema = {
+			type: 'array',
+			prefixItems: [{ type: 'string' }],
+			deprecated: true,
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems', 'deprecated']);
+		expect(schema).toHaveProperty('prefixItems');
+		expect(schema).toHaveProperty('deprecated', true);
+	});
+
+	test('drops later-draft keywords when draft-07 is declared', () => {
+		const schema = {
+			$schema: draft07,
+			type: 'array',
+			prefixItems: [{ type: 'string' }],
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems']);
+		expect(schema).not.toHaveProperty('prefixItems');
+	});
+
 	test('visits a shared schema node only once', () => {
 		const shared = { type: 'array', prefixItems: [{ type: 'string' }] };
 		const schema = {
