@@ -22,9 +22,9 @@ draft-03, draft-04, draft-06 and draft-07 case in the pinned suite (`e2a68a1`):
 | draft-04  |         194 / 194 |         194 / 194 |
 | draft-06  |         263 / 263 |         263 / 263 |
 | draft-07  |         304 / 304 |         304 / 304 |
-| 2019-09   |         375 / 417 |         375 / 417 |
-| 2020-12   |         374 / 431 |         374 / 431 |
-| **Total** | **1,689 / 1,788** | **1,689 / 1,788** |
+| 2019-09   |         377 / 417 |         375 / 417 |
+| 2020-12   |         376 / 431 |         374 / 431 |
+| **Total** | **1,693 / 1,788** | **1,689 / 1,788** |
 
 Draft-01 and draft-02 predate the official suite, so they have no row here; the
 parser and the generators cover them with the repository's own tests.

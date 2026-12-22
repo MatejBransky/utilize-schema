@@ -171,3 +171,16 @@ describe('$ref siblings with a closed target', () => {
 		expect(Root.safeParse({ a: 'x', b: 1 }).success).toBe(false);
 	});
 });
+
+describe('unevaluatedProperties next to allOf', () => {
+	test('accepts a key that an allOf member evaluates', async () => {
+		const Root = await compileToZod({
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			type: 'object',
+			allOf: [{ properties: { a: { type: 'string' } } }],
+			unevaluatedProperties: false,
+		});
+
+		expect(Root.safeParse({ a: 'x' }).success).toBe(true);
+	});
+});

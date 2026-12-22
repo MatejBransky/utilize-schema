@@ -54,9 +54,19 @@ function closedKeySets(operands: ParsedJSONSchema[]): string[][] {
 function closedKeysOf(schema: ParsedJSONSchema): string[] | undefined {
 	const target = followReferences(schema);
 
-	return target !== undefined && isClosedObject(target)
+	return target !== undefined && isClosedObject(target) && !standsForUnevaluated(target)
 		? Object.keys(target.properties ?? {})
 		: undefined;
+}
+
+/**
+ * True when the parser mapped `additionalProperties: false` from
+ * `unevaluatedProperties`. Those keys also include the ones a neighbouring
+ * `allOf` or `$ref` evaluates, which the other side of the intersection
+ * declares, so the intersection alone is the closer match.
+ */
+function standsForUnevaluated(schema: ParsedJSONSchemaObject): boolean {
+	return schema.unevaluatedProperties !== undefined;
 }
 
 /** The schema at the end of a `$ref` chain; `undefined` for a boolean or a cycle. */

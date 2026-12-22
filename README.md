@@ -254,7 +254,7 @@ ignored. Use Zod or Effect Schema when you need runtime validation.
 Official-suite numbers, with every measured dialect pinned in the package
 baselines:
 
-- **Zod:** 1,689 of 1,788 cases; draft-03, draft-04, draft-06 and draft-07 are complete.
+- **Zod:** 1,693 of 1,788 cases; draft-03, draft-04, draft-06 and draft-07 are complete.
 - **Effect Schema:** 1,689 of 1,788 cases; draft-03, draft-04, draft-06 and draft-07 are complete.
 - **TypeScript:** 192 of 285 draft-07 cases at the type level (795 of 972 instances),
   and 120 of 169 draft-03 cases.
