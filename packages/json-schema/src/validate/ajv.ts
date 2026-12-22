@@ -20,12 +20,18 @@ const ajvOptions = {
 } as const;
 
 /** Dialects that define a schema as an object only. */
-const LEGACY_DIALECTS: ReadonlySet<DialectId> = new Set(['draft-02', 'draft-03', 'draft-04']);
+const LEGACY_DIALECTS: ReadonlySet<DialectId> = new Set([
+	'draft-01',
+	'draft-02',
+	'draft-03',
+	'draft-04',
+]);
 
 /** Meta-schema each dialect is checked against. The dialect is resolved by the parser. */
 const metaSchemas: Record<DialectId, string> = {
 	// Ajv 8 has no meta-schema for the pre-draft-04 dialects; `createAjv`
 	// rejects them first.
+	'draft-01': 'http://json-schema.org/draft-01/schema#',
 	'draft-02': 'http://json-schema.org/draft-02/schema#',
 	'draft-03': 'http://json-schema.org/draft-03/schema#',
 	'draft-04': 'http://json-schema.org/draft-04/schema#',
@@ -62,7 +68,7 @@ async function validate(
 		return [{ pointer: '', message: 'must be an object or a boolean', keyword: 'type' }];
 	}
 
-	// Every dialect from draft-06 on allows a boolean document. Draft-02 to
+	// Every dialect from draft-06 on allows a boolean document. Draft-01 to
 	// draft-04 define a schema as an object only, so a boolean root has no
 	// meta-schema to pass.
 	if (typeof schema === 'boolean') {
@@ -164,6 +170,7 @@ async function ajvFor(dialect: DialectId): Promise<Ajv> {
 
 async function createAjv(dialect: DialectId): Promise<Ajv> {
 	switch (dialect) {
+		case 'draft-01':
 		case 'draft-02':
 		case 'draft-03':
 			throw new Error(unsupportedLegacyDraftMessage(dialect));

@@ -12,11 +12,14 @@ describe('Ajv validator', () => {
 		);
 	});
 
-	test('rejects a boolean draft-03 document', async () => {
-		expect(await ajvValidator(true, context('draft-03'))).toEqual([
-			{ pointer: '', message: 'must be object', keyword: 'type' },
-		]);
-	});
+	test.each(['draft-01', 'draft-02', 'draft-03'] as const)(
+		'rejects a boolean %s document',
+		async (dialect) => {
+			expect(await ajvValidator(true, context(dialect))).toEqual([
+				{ pointer: '', message: 'must be object', keyword: 'type' },
+			]);
+		}
+	);
 
 	test('reports a type that is not a JSON Schema type', async () => {
 		expect(await ajvValidator({ type: 'nonsense' }, context('draft-07'))).toContainEqual({

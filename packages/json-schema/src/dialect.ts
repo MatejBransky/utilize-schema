@@ -4,6 +4,7 @@ import type { ParsedJSONSchemaObject, Path } from './model';
 import { isPlainObject } from './utils';
 
 export type DialectId =
+	| 'draft-01'
 	| 'draft-02'
 	| 'draft-03'
 	| 'draft-04'
@@ -183,6 +184,8 @@ const LEGACY_INPUT_KEYWORDS = [
 	'contentEncoding',
 ] as const;
 
+const DRAFT_01_INPUT_KEYWORDS = new Set<string>([...LEGACY_INPUT_KEYWORDS, 'maxDecimal']);
+
 const DRAFT_02_INPUT_KEYWORDS = new Set<string>([
 	...LEGACY_INPUT_KEYWORDS,
 	'uniqueItems',
@@ -219,6 +222,27 @@ const DRAFT_03_INPUT_KEYWORDS = new Set<string>([
 	'divisibleBy',
 	'disallow',
 	'extends',
+]);
+
+/**
+ * Draft-01 keywords. The normalizer rewrites `optional`, `requires`,
+ * `minimumCanEqual` and `maximumCanEqual` into the keywords the generators
+ * read, so the modern names have to stay applicable too. `maxDecimal` stays
+ * listed because it is valid in the dialect and rejected with a clear error.
+ * `uniqueItems` is left out because draft-02 added it.
+ */
+const DRAFT_01_KEYWORDS = new Set<string>([
+	...BASE_KEYWORDS.filter((keyword) => keyword !== 'uniqueItems'),
+	'id',
+	'definitions',
+	'dependencies',
+	'optional',
+	'requires',
+	'minimumCanEqual',
+	'maximumCanEqual',
+	'disallow',
+	'extends',
+	'maxDecimal',
 ]);
 
 /**
@@ -376,6 +400,22 @@ const keywordsThatNeed: {
 
 /** Internal: the public API exposes dialects through `resolveDialect` and `dialectOf`. */
 export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
+	'draft-01': {
+		id: 'draft-01',
+		uris: [
+			'http://json-schema.org/draft-01/schema#',
+			'http://json-schema.org/draft-01/hyper-schema#',
+		],
+		definitions: 'definitions',
+		tuple: 'items',
+		exclusiveBounds: 'numeric',
+		refSiblings: 'ignore',
+		dependencies: 'dependencies',
+		containsCount: false,
+		unevaluated: false,
+		keywords: DRAFT_01_KEYWORDS,
+		inputKeywords: DRAFT_01_INPUT_KEYWORDS,
+	},
 	'draft-02': {
 		id: 'draft-02',
 		uris: [
@@ -474,6 +514,7 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 });
 
 const PATTERNS: readonly (readonly [RegExp, DialectId])[] = [
+	[/draft-01/, 'draft-01'],
 	[/draft-02/, 'draft-02'],
 	[/draft-03/, 'draft-03'],
 	[/draft-04/, 'draft-04'],

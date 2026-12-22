@@ -93,16 +93,17 @@ test('selects the AJV draft declared by each schema', () => {
 	]);
 });
 
-test.each(['http://json-schema.org/draft-02/schema#', 'http://json-schema.org/draft-03/schema#'])(
-	'skips Ajv validation for %s, which Ajv has no meta-schema for',
-	($schema) => {
-		// A schema-valued `type` entry is valid before draft-04 but fails the
-		// draft-07 meta-schema the fallback would use.
-		expect(
-			validateSchemas([parsed('legacy', { $schema, type: ['string', { type: 'number' }] })])
-		).toEqual([]);
-	}
-);
+test.each([
+	'http://json-schema.org/draft-01/schema#',
+	'http://json-schema.org/draft-02/schema#',
+	'http://json-schema.org/draft-03/schema#',
+])('skips Ajv validation for %s, which Ajv has no meta-schema for', ($schema) => {
+	// A schema-valued `type` entry is valid before draft-04 but fails the
+	// draft-07 meta-schema the fallback would use.
+	expect(
+		validateSchemas([parsed('legacy', { $schema, type: ['string', { type: 'number' }] })])
+	).toEqual([]);
+});
 
 test('falls back to draft-07 validation when the schema URI is unknown', () => {
 	expect(

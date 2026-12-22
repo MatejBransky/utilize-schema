@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import type { DialectIssue } from '@utilize/json-schema';
 
 import { compile, compileToSchema, decode, ts } from './test-utils';
 import type { TestSchema } from './test-utils';
@@ -215,8 +216,83 @@ describe('keywords outside the dialect', () => {
 	});
 });
 
-describe('draft-02', () => {
+describe('draft-01 and draft-02', () => {
+	const draft01 = 'http://json-schema.org/draft-01/schema#';
 	const draft02 = 'http://json-schema.org/draft-02/schema#';
+
+	test('draft-01 properties are required unless optional', async () => {
+		const name: TestSchema = { type: 'string' };
+		const nickname: TestSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToSchema({
+			$schema: draft01,
+			type: 'object',
+			properties: { name, nickname },
+		} satisfies TestSchema);
+
+		expect(decode(Root, { name: 'a' })).toEqual({ name: 'a' });
+		expect(decode(Root, { name: 'a', nickname: 'b' })).toEqual({ name: 'a', nickname: 'b' });
+		expect(decode(Root, { nickname: 'b' })).toBeUndefined();
+	});
+
+	test('draft-01 ignores uniqueItems, which draft-02 added', async () => {
+		const schema = { type: 'array', uniqueItems: true } satisfies TestSchema;
+		const issues: DialectIssue[] = [];
+
+		const Draft01 = await compileToSchema(
+			{ $schema: draft01, ...schema },
+			{ onDialectIssue: (issue) => issues.push(issue) }
+		);
+		const Draft02 = await compileToSchema({ $schema: draft02, ...schema });
+
+		expect(decode(Draft01, [1, 1])).toEqual([1, 1]);
+		expect(decode(Draft02, [1, 1])).toBeUndefined();
+		expect(issues).toEqual([expect.objectContaining({ keyword: 'uniqueItems' })]);
+	});
+
+	test('draft-01 ignores uniqueItems inside extends and untyped schemas', async () => {
+		const extended: TestSchema & { extends: TestSchema } = {
+			type: 'array',
+			extends: { uniqueItems: true },
+		};
+		const Root = await compileToSchema({
+			$schema: draft01,
+			type: 'object',
+			properties: { extended, untyped: { uniqueItems: true } },
+		} satisfies TestSchema);
+		const value = { extended: [1, 1], untyped: [1, 1] };
+
+		expect(decode(Root, value)).toEqual(value);
+	});
+
+	test('draft-01 optional on a $ref target leaves the property optional', async () => {
+		const nickname: TestSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToSchema({
+			$schema: draft01,
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname },
+		} satisfies TestSchema);
+
+		expect(decode(Root, { name: 'x' })).toEqual({ name: 'x' });
+		expect(decode(Root, {})).toBeUndefined();
+	});
+
+	test('draft-01 ignores later-draft keywords with keywordPolicy ignore', async () => {
+		const Root = await compileToSchema(
+			{
+				$schema: draft01,
+				type: 'number',
+				multipleOf: 2,
+				allOf: [{ minimum: 0 }],
+			} satisfies TestSchema,
+			{ keywordPolicy: 'ignore' }
+		);
+
+		expect(decode(Root, 3)).toEqual(3);
+	});
 
 	test('draft-02 requires adds a property dependency', async () => {
 		const town: TestSchema & { requires: string; optional: boolean } = {
@@ -281,14 +357,17 @@ describe('draft-02', () => {
 	});
 
 	test.each([
-		['time', '08:30:06', '08:30:06Z'],
-		['ip-address', '192.168.0.1', '::1'],
-		['color', '#fff', 'rgb(0, 0, 0)'],
-	])('validates %s with the draft-02 meaning', async (format, valid, invalid) => {
-		const Root = await compileToSchema(
-			{ $schema: draft02, type: 'string', format } satisfies TestSchema,
-			{ formatMode: 'assert' }
-		);
+		['draft-01', 'time', '08:30:06', '08:30:06Z'],
+		['draft-01', 'ip-address', '192.168.0.1', '::1'],
+		['draft-01', 'color', '#fff', 'rgb(0, 0, 0)'],
+		['draft-02', 'time', '08:30:06', '08:30:06Z'],
+		['draft-02', 'ip-address', '192.168.0.1', '::1'],
+		['draft-02', 'color', '#fff', 'rgb(0, 0, 0)'],
+	])('%s validates %s with its legacy meaning', async (draft, format, valid, invalid) => {
+		const $schema = `http://json-schema.org/${draft}/schema#`;
+		const Root = await compileToSchema({ $schema, type: 'string', format } satisfies TestSchema, {
+			formatMode: 'assert',
+		});
 
 		expect(decode(Root, valid)).toEqual(valid);
 		expect(decode(Root, invalid)).toBeUndefined();

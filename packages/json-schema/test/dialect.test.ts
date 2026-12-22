@@ -21,6 +21,8 @@ const twentyTwentyTwelve = 'https://json-schema.org/draft/2020-12/schema';
 
 describe('detectDialect', () => {
 	test.each([
+		['http://json-schema.org/draft-01/schema#', 'draft-01'],
+		['http://json-schema.org/draft-01/hyper-schema#', 'draft-01'],
 		['http://json-schema.org/draft-02/schema#', 'draft-02'],
 		['http://json-schema.org/draft-02/hyper-schema#', 'draft-02'],
 		['http://json-schema.org/draft-03/schema#', 'draft-03'],
@@ -499,6 +501,108 @@ describe('prepareSchema', () => {
 
 		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems', 'dependentSchemas']);
 		expect(schema).toEqual(original);
+	});
+
+	test('reads a schema-valued requires as a dependency schema', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'object',
+			properties: {
+				town: { type: 'string', requires: { properties: { state: { type: 'string' } } } },
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'object',
+			properties: { town: { type: 'string' } },
+			required: ['town'],
+			dependencies: {
+				town: { properties: { state: { type: 'string' } }, required: ['state'] },
+			},
+		});
+	});
+
+	test('rejects draft-01 maxDecimal', () => {
+		expect(() =>
+			prepareSchema({
+				$schema: 'http://json-schema.org/draft-01/schema#',
+				type: 'number',
+				maxDecimal: 2,
+			})
+		).toThrow(/"maxDecimal" is not supported/);
+	});
+
+	test('reports draft-01 uniqueItems, which draft-02 added', () => {
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(
+			{ $schema: 'http://json-schema.org/draft-01/schema#', type: 'array', uniqueItems: true },
+			{ onDialectIssue: (issue) => issues.push(issue) }
+		);
+
+		expect(issues).toEqual([
+			expect.objectContaining({
+				keyword: 'uniqueItems',
+				message: '"uniqueItems" is not part of draft-01.',
+			}),
+		]);
+	});
+
+	test('accepts uniqueItems from draft-02 on', () => {
+		expect(() =>
+			prepareSchema(
+				{ $schema: 'http://json-schema.org/draft-02/schema#', type: 'array', uniqueItems: true },
+				{ keywordPolicy: 'error' }
+			)
+		).not.toThrow();
+	});
+
+	test('makes a draft-01 property optional through its $ref', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname: { type: 'string', optional: true } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			required: ['name'],
+			definitions: { nickname: { type: 'string' } },
+		});
+	});
+
+	test('reports and drops keywords from later drafts in draft-01', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-01/schema#',
+			type: 'number',
+			multipleOf: 2,
+			uniqueItems: true,
+			patternProperties: { '^x': { type: 'string' } },
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual([
+			'multipleOf',
+			'uniqueItems',
+			'patternProperties',
+		]);
+		expect(schema).toEqual({ $schema: 'http://json-schema.org/draft-01/schema#', type: 'number' });
 	});
 
 	test('visits a shared schema node only once', () => {

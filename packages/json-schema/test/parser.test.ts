@@ -420,31 +420,34 @@ test('resolves draft-04 id identifiers', async () => {
 	expect(byFragment.type).toBe('boolean');
 });
 
-test('resolves draft-02 id identifiers without fetching them', async () => {
-	const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
-	const schema = {
-		$schema: 'http://json-schema.org/draft-02/schema#',
-		id: 'http://example.com/root.json',
-		properties: {
-			byAbsoluteUri: { $ref: 'http://example.com/item.json' },
-			byRelativeUri: { $ref: 'item.json' },
-		},
-		definitions: { item: { id: 'item.json', type: 'string' } },
-	} as JSONSchema;
+test.each(['draft-01', 'draft-02'])(
+	'resolves %s id identifiers without fetching them',
+	async (draft) => {
+		const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network'));
+		const schema = {
+			$schema: `http://json-schema.org/${draft}/schema#`,
+			id: 'http://example.com/root.json',
+			properties: {
+				byAbsoluteUri: { $ref: 'http://example.com/item.json' },
+				byRelativeUri: { $ref: 'item.json' },
+			},
+			definitions: { item: { id: 'item.json', type: 'string' } },
+		} as JSONSchema;
 
-	try {
-		const parsed = await parse(schema, { cwd: __dirname + '/', fileName: 'Unknown' });
+		try {
+			const parsed = await parse(schema, { cwd: __dirname + '/', fileName: 'Unknown' });
 
-		assert(typeof parsed.root === 'object' && parsed.root !== null);
-		const item = parsed.root.definitions?.item;
+			assert(typeof parsed.root === 'object' && parsed.root !== null);
+			const item = parsed.root.definitions?.item;
 
-		expect(parsed.root.properties?.byAbsoluteUri?.[Meta].reference).toBe(item);
-		expect(parsed.root.properties?.byRelativeUri?.[Meta].reference).toBe(item);
-		expect(fetchSpy).not.toHaveBeenCalled();
-	} finally {
-		fetchSpy.mockRestore();
+			expect(parsed.root.properties?.byAbsoluteUri?.[Meta].reference).toBe(item);
+			expect(parsed.root.properties?.byRelativeUri?.[Meta].reference).toBe(item);
+			expect(fetchSpy).not.toHaveBeenCalled();
+		} finally {
+			fetchSpy.mockRestore();
+		}
 	}
-});
+);
 
 test('resolves a JSON pointer against the embedded resource that contains it', async () => {
 	const schema = {

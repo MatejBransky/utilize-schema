@@ -1,4 +1,4 @@
-import type { JSONSchema } from '@utilize/json-schema';
+import type { DialectIssue, JSONSchema } from '@utilize/json-schema';
 import { describe, expect, test } from 'vitest';
 
 import { compileToZod, generateCode, schemaWithExtensions } from './test-utils';
@@ -308,8 +308,82 @@ describe('draft-03 exclusive bounds', () => {
 	});
 });
 
-describe('draft-02', () => {
+describe('draft-01 and draft-02', () => {
+	const draft01 = 'http://json-schema.org/draft-01/schema#';
 	const draft02 = 'http://json-schema.org/draft-02/schema#';
+
+	test('draft-01 properties are required unless optional', async () => {
+		const name: JSONSchema = { type: 'string' };
+		const nickname: JSONSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToZod({
+			$schema: draft01,
+			type: 'object',
+			properties: { name, nickname },
+		});
+
+		expect(Root.safeParse({ name: 'a' }).success).toBe(true);
+		expect(Root.safeParse({ name: 'a', nickname: 'b' }).success).toBe(true);
+		expect(Root.safeParse({ nickname: 'b' }).success).toBe(false);
+	});
+
+	test('draft-01 ignores uniqueItems, which draft-02 added', async () => {
+		const schema = { type: 'array', uniqueItems: true } satisfies JSONSchema;
+		const issues: DialectIssue[] = [];
+
+		const Draft01 = await compileToZod(
+			{ $schema: draft01, ...schema },
+			{ onDialectIssue: (issue) => issues.push(issue) }
+		);
+		const Draft02 = await compileToZod({ $schema: draft02, ...schema });
+
+		expect(Draft01.safeParse([1, 1]).success).toBe(true);
+		expect(Draft02.safeParse([1, 1]).success).toBe(false);
+		expect(issues).toEqual([expect.objectContaining({ keyword: 'uniqueItems' })]);
+	});
+
+	test('draft-01 ignores uniqueItems inside extends and untyped schemas', async () => {
+		const Root = await compileToZod({
+			$schema: draft01,
+			type: 'object',
+			properties: {
+				extended: schemaWithExtensions({ type: 'array' }, { extends: { uniqueItems: true } }),
+				untyped: { uniqueItems: true },
+			},
+		});
+
+		expect(Root.safeParse({ extended: [1, 1], untyped: [1, 1] }).success).toBe(true);
+	});
+
+	test('draft-01 optional on a $ref target leaves the property optional', async () => {
+		const nickname: JSONSchema & { optional: boolean } = { type: 'string', optional: true };
+		const schema = {
+			$schema: draft01,
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname },
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse({ name: 'x' }).success).toBe(true);
+		expect(Root.safeParse({}).success).toBe(false);
+	});
+
+	test('draft-01 ignores later-draft keywords with keywordPolicy ignore', async () => {
+		const schema = {
+			$schema: draft01,
+			type: 'number',
+			multipleOf: 2,
+			allOf: [{ minimum: 0 }],
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema, { keywordPolicy: 'ignore' });
+
+		expect(Root.safeParse(3).success).toBe(true);
+	});
 
 	test('draft-02 requires adds a property dependency', async () => {
 		const town: JSONSchema & { requires: string; optional: boolean } = {
@@ -375,14 +449,15 @@ describe('draft-02', () => {
 	});
 
 	test.each([
-		['time', '08:30:06', '08:30:06Z'],
-		['ip-address', '192.168.0.1', '::1'],
-		['color', '#fff', 'rgb(0, 0, 0)'],
-	])('validates %s with the draft-02 meaning', async (format, valid, invalid) => {
-		const Root = await compileToZod(
-			{ $schema: draft02, type: 'string', format },
-			{ formatMode: 'assert' }
-		);
+		['draft-01', 'time', '08:30:06', '08:30:06Z'],
+		['draft-01', 'ip-address', '192.168.0.1', '::1'],
+		['draft-01', 'color', '#fff', 'rgb(0, 0, 0)'],
+		['draft-02', 'time', '08:30:06', '08:30:06Z'],
+		['draft-02', 'ip-address', '192.168.0.1', '::1'],
+		['draft-02', 'color', '#fff', 'rgb(0, 0, 0)'],
+	])('%s validates %s with its legacy meaning', async (draft, format, valid, invalid) => {
+		const $schema = `http://json-schema.org/${draft}/schema#`;
+		const Root = await compileToZod({ $schema, type: 'string', format }, { formatMode: 'assert' });
 
 		expect(Root.safeParse(valid).success).toBe(true);
 		expect(Root.safeParse(invalid).success).toBe(false);

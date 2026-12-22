@@ -19,7 +19,7 @@ dependency ordering and imports `effect`.
   `$defs` and `definitions` entry.
 - **Mapped or rejected, never ignored.** Unsupported constructs fail with
   `UnsupportedEffectSchemaFeatureError` instead of disappearing.
-- **Seven dialects.** draft-02, draft-03, draft-04, draft-06, draft-07, 2019-09 and 2020-12.
+- **Eight dialects.** draft-01, draft-02, draft-03, draft-04, draft-06, draft-07, 2019-09 and 2020-12.
 - **100% of the official draft-07 suite.** 304 of 304 cases; 95% line coverage.
 
 ```json
@@ -133,7 +133,7 @@ defaults to stdout. Every generated file starts with a "do not edit" banner
 
 `--validate` checks each resolved document against the meta-schema of its
 dialect before generating; install `ajv` to use it (draft-04 schemas also
-need `ajv-draft-04`, and Ajv has no draft-02 or draft-03 meta-schema), or pass
+need `ajv-draft-04`, and Ajv has no draft-01 to draft-03 meta-schema), or pass
 `--validator <module>` for another validator. See
 [docs/dialects.md](../../docs/dialects.md#schema-validation).
 
@@ -216,8 +216,9 @@ because a target that emits only types has no schema variable to name.
 
 ## Conformance
 
-The official JSON Schema Test Suite is pinned and run for all six dialects. Draft-02 predates the official suite, so it has no row; the unit tests cover its
-`optional`, `requires` and `minimumCanEqual` handling.
+The official JSON Schema Test Suite is pinned and run for all six dialects. Draft-01 and draft-02 predate the official suite, so they have no row; the unit
+tests cover their `optional`, `requires` and `minimumCanEqual` handling, and
+draft-01 rejects `maxDecimal`.
 
 The
 badges link here:
