@@ -388,3 +388,9 @@ describe('draft-02', () => {
 		expect(Root.safeParse(invalid).success).toBe(false);
 	});
 });
+
+test('keeps annotations a newer draft added when draft-07 is declared', async () => {
+	const schema = schemaWithExtensions({ $schema: draft07, type: 'string' }, { deprecated: true });
+
+	expect(await generateCode(schema)).toContain('deprecated: true');
+});

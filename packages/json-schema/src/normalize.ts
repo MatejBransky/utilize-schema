@@ -1,4 +1,10 @@
-import { DialectError, dialects, keywordIssues, resolveDialect } from './dialect';
+import {
+	DialectError,
+	dialects,
+	dropsForeignKeywords,
+	keywordIssues,
+	resolveDialect,
+} from './dialect';
 import type {
 	Dialect,
 	DialectId,
@@ -210,7 +216,8 @@ class SchemaNormalizer {
 			if (
 				issue.kind === 'unknown-keyword' &&
 				issue.keyword !== undefined &&
-				resolved.source !== 'fallback'
+				resolved.source !== 'fallback' &&
+				dropsForeignKeywords(resolved.dialect)
 			) {
 				delete node[issue.keyword];
 			}

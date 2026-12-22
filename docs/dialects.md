@@ -119,11 +119,17 @@ await compile({
   keep generated code faithful to the declared dialect.
 - `keywordPolicy: 'ignore'` does not report foreign keywords.
 
-The policy only decides how foreign keywords are reported. When the dialect was
-declared or forced, a foreign keyword is removed from the normalized schema
-before generation, so the generators do not apply it (see
-[Generation](#generation)). A schema using the fallback dialect keeps
-later-draft keywords best effort, like `unevaluated*`.
+The policy only decides how foreign keywords are reported, not what happens to
+them. That depends on the dialect:
+
+- **draft-04 and newer** keep foreign keywords in the schema, and the generators
+  skip the ones that would change validation (see [Generation](#generation)).
+  Annotations such as `deprecated`, `readOnly` and `examples` are neither
+  reported nor skipped, so they work in every one of these dialects.
+- **draft-02 and draft-03** report every standard keyword the dialect does not
+  define. When the dialect was declared or forced, the keyword is also removed
+  before generation; as the fallback dialect it is kept best effort.
+
 Valid keywords that no generator supports yet (`$dynamicRef`, `$recursiveRef`)
 always fail, whatever the policy.
 
@@ -229,11 +235,13 @@ keywords:
 - **Tuples** — `items[]` + `additionalItems` before 2020-12, `prefixItems` +
   `items` in 2020-12. The other shape is rejected by `keywordPolicy: 'error'`
   and ignored by `'warn'` / `'ignore'`.
-- **Keyword applicability** — the parser checks every standard keyword against
-  the dialect's own keyword set and drops a foreign keyword before
-  normalization. Keywords from a later draft therefore do not take effect in
-  an older dialect, and with `'warn'` or `'ignore'` the generated schema
-  matches the standard instead of being stricter.
+- **Keyword applicability** — `const`, `contains`, `propertyNames`,
+  `if`/`then`/`else`, `dependent*`, `minContains`, `maxContains`,
+  `unevaluated*` and `$defs` only take effect in dialects that define them.
+  With `'warn'` or `'ignore'` a foreign keyword is dropped, so the generated
+  schema matches the standard instead of being stricter.
+  Draft-02 and draft-03 are stricter: every standard keyword they do not define
+  is removed before generation.
 
 ## Metadata
 

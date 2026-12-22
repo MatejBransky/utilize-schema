@@ -461,23 +461,44 @@ describe('prepareSchema', () => {
 
 		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
 
-		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems', 'deprecated']);
+		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems']);
 		expect(schema).toHaveProperty('prefixItems');
 		expect(schema).toHaveProperty('deprecated', true);
 	});
 
-	test('drops later-draft keywords when draft-07 is declared', () => {
+	test.each(['http://json-schema.org/draft-04/schema#', draft07])(
+		'keeps later-draft annotations without reporting them in %s',
+		($schema) => {
+			const schema = {
+				$schema,
+				type: 'string',
+				$comment: 'internal',
+				deprecated: true,
+				examples: ['a'],
+				readOnly: true,
+			};
+			const original = structuredClone(schema);
+
+			prepareSchema(schema, { keywordPolicy: 'error' });
+
+			expect(schema).toEqual(original);
+		}
+	);
+
+	test('reports but keeps later-draft keywords when draft-07 is declared', () => {
 		const schema = {
 			$schema: draft07,
 			type: 'array',
 			prefixItems: [{ type: 'string' }],
+			dependentSchemas: { a: { type: 'object' } },
 		};
+		const original = structuredClone(schema);
 		const issues: DialectIssue[] = [];
 
 		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
 
-		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems']);
-		expect(schema).not.toHaveProperty('prefixItems');
+		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems', 'dependentSchemas']);
+		expect(schema).toEqual(original);
 	});
 
 	test('visits a shared schema node only once', () => {

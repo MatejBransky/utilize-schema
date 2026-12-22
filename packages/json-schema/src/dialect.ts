@@ -35,8 +35,15 @@ export interface Dialect {
 	readonly unevaluated: boolean;
 	/** Keywords the generators may read after normalization. */
 	readonly keywords: ReadonlySet<string>;
-	/** Keywords a schema in this dialect may declare itself, before normalization. */
-	readonly inputKeywords: ReadonlySet<string>;
+	/**
+	 * Keywords a schema may declare itself, before normalization. Only the
+	 * dialects older than draft-04 set it: the normalizer writes newer keywords
+	 * into them, so `keywords` cannot tell which ones the author wrote. Every
+	 * other standard keyword is foreign there and removed. Newer dialects keep
+	 * foreign keywords, because annotations such as `deprecated` are widely used
+	 * in drafts that do not define them.
+	 */
+	readonly inputKeywords?: ReadonlySet<string>;
 }
 
 export interface DetectedDialect {
@@ -342,14 +349,30 @@ const DRAFT_2020_KEYWORDS = new Set<string>([
 	'$dynamicAnchor',
 ]);
 
-// 2019-09 removed `dependencies`; the normalizer still writes it for the
-// generators, so it belongs in `keywords` but not in `inputKeywords`.
-const DRAFT_2019_INPUT_KEYWORDS = new Set<string>(
-	[...DRAFT_2019_KEYWORDS].filter((keyword) => keyword !== 'dependencies')
-);
-const DRAFT_2020_INPUT_KEYWORDS = new Set<string>(
-	[...DRAFT_2020_KEYWORDS].filter((keyword) => keyword !== 'dependencies')
-);
+const keywordsThatNeed: {
+	keyword: string;
+	applies: (dialect: Dialect) => boolean;
+}[] = [
+	{ keyword: 'const', applies: (dialect) => dialect.keywords.has('const') },
+	{ keyword: 'contains', applies: (dialect) => dialect.keywords.has('contains') },
+	{ keyword: 'propertyNames', applies: (dialect) => dialect.keywords.has('propertyNames') },
+	{ keyword: 'if', applies: (dialect) => dialect.keywords.has('if') },
+	{ keyword: 'then', applies: (dialect) => dialect.keywords.has('then') },
+	{ keyword: 'else', applies: (dialect) => dialect.keywords.has('else') },
+	{ keyword: 'prefixItems', applies: (dialect) => dialect.tuple === 'prefixItems' },
+	{ keyword: 'additionalItems', applies: (dialect) => dialect.tuple === 'items' },
+	{ keyword: 'dependencies', applies: (dialect) => dialect.dependencies === 'dependencies' },
+	{ keyword: 'dependentRequired', applies: (dialect) => dialect.dependencies === 'dependent' },
+	{ keyword: 'dependentSchemas', applies: (dialect) => dialect.dependencies === 'dependent' },
+	{ keyword: 'minContains', applies: (dialect) => dialect.containsCount },
+	{ keyword: 'maxContains', applies: (dialect) => dialect.containsCount },
+	{ keyword: 'unevaluatedProperties', applies: (dialect) => dialect.unevaluated },
+	{ keyword: 'unevaluatedItems', applies: (dialect) => dialect.unevaluated },
+	{ keyword: '$recursiveRef', applies: (dialect) => dialect.id === '2019-09' },
+	{ keyword: '$recursiveAnchor', applies: (dialect) => dialect.id === '2019-09' },
+	{ keyword: '$dynamicRef', applies: (dialect) => dialect.id === '2020-12' },
+	{ keyword: '$dynamicAnchor', applies: (dialect) => dialect.id === '2020-12' },
+];
 
 /** Internal: the public API exposes dialects through `resolveDialect` and `dialectOf`. */
 export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
@@ -393,7 +416,6 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 		containsCount: false,
 		unevaluated: false,
 		keywords: DRAFT_04_KEYWORDS,
-		inputKeywords: DRAFT_04_KEYWORDS,
 	},
 	'draft-06': {
 		id: 'draft-06',
@@ -406,7 +428,6 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 		containsCount: false,
 		unevaluated: false,
 		keywords: DRAFT_06_KEYWORDS,
-		inputKeywords: DRAFT_06_KEYWORDS,
 	},
 	'draft-07': {
 		id: 'draft-07',
@@ -419,7 +440,6 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 		containsCount: false,
 		unevaluated: false,
 		keywords: DRAFT_07_KEYWORDS,
-		inputKeywords: DRAFT_07_KEYWORDS,
 	},
 	'2019-09': {
 		id: '2019-09',
@@ -435,7 +455,6 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 		containsCount: true,
 		unevaluated: true,
 		keywords: DRAFT_2019_KEYWORDS,
-		inputKeywords: DRAFT_2019_INPUT_KEYWORDS,
 	},
 	'2020-12': {
 		id: '2020-12',
@@ -451,7 +470,6 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 		containsCount: true,
 		unevaluated: true,
 		keywords: DRAFT_2020_KEYWORDS,
-		inputKeywords: DRAFT_2020_INPUT_KEYWORDS,
 	},
 });
 
@@ -541,6 +559,7 @@ export function isKeywordApplicable(dialect: Dialect, keyword: string): boolean 
 
 export type KeywordIssue = Pick<DialectIssue, 'kind' | 'keyword' | 'message'>;
 
+/** Identifier and definition keywords, accepted in every dialect because schemas mix them freely. */
 const ACCEPTED_KEYWORDS: ReadonlySet<string> = new Set([
 	'id',
 	'$id',
@@ -550,30 +569,39 @@ const ACCEPTED_KEYWORDS: ReadonlySet<string> = new Set([
 ]);
 
 const KNOWN_KEYWORDS: ReadonlySet<string> = new Set(
-	Object.values(dialects).flatMap((dialect) => [...dialect.inputKeywords])
+	Object.values(dialects).flatMap((dialect) => [...(dialect.inputKeywords ?? dialect.keywords)])
 );
 
-function isAcceptedKeyword(dialect: Dialect, keyword: string): boolean {
-	return dialect.inputKeywords.has(keyword) || ACCEPTED_KEYWORDS.has(keyword);
+/** Whether foreign keywords are removed from a schema in this dialect. */
+export function dropsForeignKeywords(dialect: Dialect): boolean {
+	return dialect.inputKeywords !== undefined;
+}
+
+function foreignKeywords(schema: Record<string, unknown>, dialect: Dialect): string[] {
+	const { inputKeywords } = dialect;
+
+	if (inputKeywords === undefined) {
+		return keywordsThatNeed.flatMap(({ keyword, applies }) =>
+			schema[keyword] !== undefined && !applies(dialect) ? [keyword] : []
+		);
+	}
+
+	return Object.keys(schema).filter(
+		(keyword) =>
+			schema[keyword] !== undefined &&
+			KNOWN_KEYWORDS.has(keyword) &&
+			!inputKeywords.has(keyword) &&
+			!ACCEPTED_KEYWORDS.has(keyword)
+	);
 }
 
 /** Lists every keyword of a node that does not belong to the dialect. */
 export function keywordIssues(schema: Record<string, unknown>, dialect: Dialect): KeywordIssue[] {
-	const issues: KeywordIssue[] = [];
-
-	for (const keyword of Object.keys(schema)) {
-		if (schema[keyword] === undefined) {
-			continue;
-		}
-
-		if (KNOWN_KEYWORDS.has(keyword) && !isAcceptedKeyword(dialect, keyword)) {
-			issues.push({
-				kind: 'unknown-keyword',
-				keyword,
-				message: `"${keyword}" is not part of ${dialect.id}.`,
-			});
-		}
-	}
+	const issues: KeywordIssue[] = foreignKeywords(schema, dialect).map((keyword) => ({
+		kind: 'unknown-keyword',
+		keyword,
+		message: `"${keyword}" is not part of ${dialect.id}.`,
+	}));
 
 	collectTupleItemsIssue(schema, dialect, issues);
 	collectExclusiveBoundIssues(schema, dialect, issues);
@@ -602,7 +630,8 @@ function collectExclusiveBoundIssues(
 	issues: KeywordIssue[]
 ): void {
 	for (const keyword of ['exclusiveMinimum', 'exclusiveMaximum'] as const) {
-		if (!dialect.inputKeywords.has(keyword)) {
+		// Already reported as a foreign keyword.
+		if (dialect.inputKeywords?.has(keyword) === false) {
 			continue;
 		}
 
