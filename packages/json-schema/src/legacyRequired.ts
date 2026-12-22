@@ -14,7 +14,7 @@ const DOCUMENT_POINTER_PREFIX = '#/';
  * required (or optional) on the property schema instead of on its parent, and
  * each dialect passes its own test.
  */
-export function collectRequiredNames(
+function collectRequiredNames(
 	node: Record<string, unknown>,
 	isRequired: (property: Record<string, unknown>) => boolean
 ): string[] {
@@ -40,7 +40,7 @@ export function collectRequiredNames(
  * Refs to another document are not followed here: each normalized document
  * resolves its own flags, and following a URI would duplicate base-URI handling.
  */
-export function resolveLocalRef(
+function resolveLocalRef(
 	ref: unknown,
 	documentRoot: JSONSchema | boolean | undefined
 ): JSONSchema | boolean | undefined {
@@ -58,7 +58,7 @@ export function resolveLocalRef(
 }
 
 /** The root document schema needed to resolve local `$ref`s while normalizing. */
-export function localDocumentRoot(document: unknown): JSONSchema | boolean | undefined {
+function localDocumentRoot(document: unknown): JSONSchema | boolean | undefined {
 	return isJSONSchema(document) ? document : undefined;
 }
 
