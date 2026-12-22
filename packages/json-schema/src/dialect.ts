@@ -3,7 +3,7 @@ import { isParsedJSONSchemaObject, Meta } from './model';
 import type { ParsedJSONSchemaObject, Path } from './model';
 import { isPlainObject } from './utils';
 
-export type DialectId = 'draft-04' | 'draft-06' | 'draft-07' | '2019-09' | '2020-12';
+export type DialectId = 'draft-03' | 'draft-04' | 'draft-06' | 'draft-07' | '2019-09' | '2020-12';
 
 /** Where the dialect of a schema node comes from. */
 export type DialectSource = 'declared' | 'inherited' | 'fallback' | 'forced';
@@ -16,7 +16,7 @@ export interface Dialect {
 	readonly definitions: 'definitions' | '$defs';
 	/** How a tuple is expressed. */
 	readonly tuple: 'items' | 'prefixItems';
-	/** draft-04 uses boolean flags, draft-06+ numeric bounds. */
+	/** draft-03 and draft-04 use boolean flags, draft-06+ numeric bounds. */
 	readonly exclusiveBounds: 'boolean' | 'numeric';
 	/** Whether keywords next to `$ref` apply. */
 	readonly refSiblings: 'ignore' | 'apply';
@@ -136,6 +136,20 @@ const BASE_KEYWORDS = [
 	'oneOf',
 	'not',
 ] as const;
+
+const DRAFT_03_KEYWORDS = new Set<string>([
+	// The normalizer rewrites the draft-03 spellings (`divisibleBy`, `extends`,
+	// `disallow`, boolean `required`) into these keywords, so the generators
+	// must be allowed to read them from a draft-03 node.
+	...BASE_KEYWORDS,
+	'id',
+	'definitions',
+	'dependencies',
+	'additionalItems',
+	'divisibleBy',
+	'disallow',
+	'extends',
+]);
 
 const DRAFT_04_KEYWORDS = new Set<string>([
 	...BASE_KEYWORDS,
@@ -258,6 +272,18 @@ const keywordsThatNeed: {
 
 /** Internal: the public API exposes dialects through `resolveDialect` and `dialectOf`. */
 export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
+	'draft-03': {
+		id: 'draft-03',
+		uris: ['http://json-schema.org/draft-03/schema#', 'https://json-schema.org/draft-03/schema'],
+		definitions: 'definitions',
+		tuple: 'items',
+		exclusiveBounds: 'boolean',
+		refSiblings: 'ignore',
+		dependencies: 'dependencies',
+		containsCount: false,
+		unevaluated: false,
+		keywords: DRAFT_03_KEYWORDS,
+	},
 	'draft-04': {
 		id: 'draft-04',
 		uris: ['http://json-schema.org/draft-04/schema#', 'https://json-schema.org/draft-04/schema'],
@@ -327,6 +353,7 @@ export const dialects: Readonly<Record<DialectId, Dialect>> = Object.freeze({
 });
 
 const PATTERNS: readonly (readonly [RegExp, DialectId])[] = [
+	[/draft-03/, 'draft-03'],
 	[/draft-04/, 'draft-04'],
 	[/draft-06/, 'draft-06'],
 	[/draft-07/, 'draft-07'],

@@ -13,7 +13,7 @@ export const dialectCliOptions = {
 } as const;
 
 /** Help lines for `dialectCliOptions`, aligned with the other CLI options. */
-export const dialectCliHelp = `  --dialect <id>        force a dialect (draft-04, draft-06, draft-07, 2019-09, 2020-12)
+export const dialectCliHelp = `  --dialect <id>        force a dialect (draft-03, draft-04, draft-06, draft-07, 2019-09, 2020-12)
   --fallback-dialect    dialect for schemas without $schema (default: draft-07)
   --unknown-dialect     fallback (default) or error for an unrecognized $schema
   --keyword-policy      warn (default), error or ignore foreign keywords`;

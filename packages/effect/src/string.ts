@@ -1,5 +1,5 @@
 import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
-import { hasFormatValidator } from '@utilize/json-schema';
+import { hasFormatValidator, validationFormatName } from '@utilize/json-schema';
 
 import type { Context } from './context';
 import { patternExpression } from './expressions';
@@ -36,13 +36,9 @@ function stringFormat(schema: ParsedJSONSchemaObject, context: Context): string 
 		return undefined;
 	}
 
-	const validationFormat =
-		schema.format === 'hostname' &&
-		(context.dialect.id === 'draft-04' || context.dialect.id === 'draft-06')
-			? 'hostname-legacy'
-			: schema.format;
+	const validationFormat = validationFormatName(schema.format, context.dialect.id);
 
-	if (hasFormatValidator(validationFormat)) {
+	if (validationFormat !== undefined && hasFormatValidator(validationFormat)) {
 		const validator = context.formatOf(validationFormat);
 
 		return `Schema.makeFilter<string>((value) => ${validator}(value) ? undefined : ${JSON.stringify(`Invalid ${schema.format}`)})`;

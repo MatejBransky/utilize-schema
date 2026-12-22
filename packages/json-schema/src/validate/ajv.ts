@@ -21,6 +21,8 @@ const ajvOptions = {
 
 /** Meta-schema each dialect is checked against. The dialect is resolved by the parser. */
 const metaSchemas: Record<DialectId, string> = {
+	// Ajv 8 has no draft-03 meta-schema; `createAjv` rejects the dialect first.
+	'draft-03': 'http://json-schema.org/draft-03/schema#',
 	'draft-04': 'http://json-schema.org/draft-04/schema#',
 	'draft-06': 'http://json-schema.org/draft-06/schema#',
 	'draft-07': 'http://json-schema.org/draft-07/schema#',
@@ -30,6 +32,9 @@ const metaSchemas: Record<DialectId, string> = {
 
 const missingDraft04Message =
 	'Validating a draft-04 document needs the optional "ajv-draft-04" package, because Ajv 8 dropped draft-04. Install it, or pass another validator.';
+
+const unsupportedDraft03Message =
+	'Validating a draft-03 document is not supported by the built-in Ajv validator, because Ajv 8 has no draft-03 support. Pass another validator with "validateSchema" or --validator.';
 
 // One instance per draft, because the meta-schemas and keyword sets differ.
 // Ajv caches compiled schemas, so reusing them keeps validation cheap. The
@@ -51,10 +56,11 @@ async function validate(
 		return [{ pointer: '', message: 'must be an object or a boolean', keyword: 'type' }];
 	}
 
-	// Every dialect from draft-06 on allows a boolean document. Draft-04 defines
-	// a schema as an object only, so a boolean root has no meta-schema to pass.
+	// Every dialect from draft-06 on allows a boolean document. Draft-03 and
+	// draft-04 define a schema as an object only, so a boolean root has no
+	// meta-schema to pass.
 	if (typeof schema === 'boolean') {
-		return context.dialect === 'draft-04'
+		return context.dialect === 'draft-03' || context.dialect === 'draft-04'
 			? [{ pointer: '', message: 'must be object', keyword: 'type' }]
 			: [];
 	}
@@ -152,6 +158,8 @@ async function ajvFor(dialect: DialectId): Promise<Ajv> {
 
 async function createAjv(dialect: DialectId): Promise<Ajv> {
 	switch (dialect) {
+		case 'draft-03':
+			throw new Error(unsupportedDraft03Message);
 		case 'draft-04':
 			return createDraft04();
 		case 'draft-06':

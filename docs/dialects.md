@@ -8,35 +8,63 @@ shapes.
 
 ## Supported dialects
 
-`draft-04`, `draft-06`, `draft-07`, `2019-09` and `2020-12`.
+`draft-03`, `draft-04`, `draft-06`, `draft-07`, `2019-09` and `2020-12`.
 
 The dialect is read per **resource**: the document root and every subschema
-that declares a non-fragment `$id` (`id` in draft-04) or its own `$schema`. An
+that declares a non-fragment `$id` (`id` in draft-03 and draft-04) or its own
+`$schema`. An
 embedded resource without `$schema` inherits the dialect of its parent. A
 schema without `$schema` falls back to `draft-07` unless `fallbackDialect` says
 otherwise.
 
 ## Keywords by dialect
 
-| Behavior                                     | draft-04                      | draft-06       | draft-07       | 2019-09      | 2020-12                 |
-| -------------------------------------------- | ----------------------------- | -------------- | -------------- | ------------ | ----------------------- |
-| `$ref` siblings                              | ignored                       | ignored        | ignored        | applied      | applied                 |
-| Definitions container                        | `definitions`                 | `definitions`  | `definitions`  | `$defs`      | `$defs`                 |
-| Tuple form                                   | `items[]` + `additionalItems` | same           | same           | same         | `prefixItems` + `items` |
-| Exclusive bounds                             | boolean                       | number         | number         | number       | number                  |
-| Dependencies                                 | `dependencies`                | `dependencies` | `dependencies` | `dependent*` | `dependent*`            |
-| `const`                                      | not defined                   | defined        | defined        | defined      | defined                 |
-| `contains`                                   | not defined                   | defined        | defined        | defined      | defined                 |
-| `minContains` / `maxContains`                | not defined                   | not defined    | not defined    | defined      | defined                 |
-| `propertyNames`                              | not defined                   | defined        | defined        | defined      | defined                 |
-| `if` / `then` / `else`                       | not defined                   | not defined    | defined        | defined      | defined                 |
-| `unevaluatedProperties` / `unevaluatedItems` | not defined                   | not defined    | not defined    | defined      | defined                 |
-| Boolean schemas                              | not allowed                   | allowed        | allowed        | allowed      | allowed                 |
-| `format` default                             | annotation                    | annotation     | annotation     | annotation   | annotation              |
+| Behavior                                     | draft-03                      | draft-04             | draft-06       | draft-07       | 2019-09      | 2020-12                 |
+| -------------------------------------------- | ----------------------------- | -------------------- | -------------- | -------------- | ------------ | ----------------------- |
+| `$ref` siblings                              | ignored                       | ignored              | ignored        | ignored        | applied      | applied                 |
+| Identifier keyword                           | `id`                          | `id`                 | `$id`          | `$id`          | `$id`        | `$id`                   |
+| Definitions container                        | not defined                   | `definitions`        | `definitions`  | `definitions`  | `$defs`      | `$defs`                 |
+| `required` shape                             | boolean on the property       | array                | array          | array          | array        | array                   |
+| `divisibleBy`                                | defined                       | renamed `multipleOf` | `multipleOf`   | `multipleOf`   | `multipleOf` | `multipleOf`            |
+| `extends`                                    | defined                       | replaced by `allOf`  | `allOf`        | `allOf`        | `allOf`      | `allOf`                 |
+| `disallow`                                   | defined                       | replaced by `not`    | `not`          | `not`          | `not`        | `not`                   |
+| Tuple form                                   | `items[]` + `additionalItems` | same                 | same           | same           | same         | `prefixItems` + `items` |
+| Exclusive bounds                             | boolean                       | boolean              | number         | number         | number       | number                  |
+| Dependencies                                 | `dependencies`                | `dependencies`       | `dependencies` | `dependencies` | `dependent*` | `dependent*`            |
+| `const`                                      | not defined                   | not defined          | defined        | defined        | defined      | defined                 |
+| `contains`                                   | not defined                   | not defined          | defined        | defined        | defined      | defined                 |
+| `minContains` / `maxContains`                | not defined                   | not defined          | not defined    | not defined    | defined      | defined                 |
+| `propertyNames`                              | not defined                   | not defined          | defined        | defined        | defined      | defined                 |
+| `if` / `then` / `else`                       | not defined                   | not defined          | not defined    | defined        | defined      | defined                 |
+| `unevaluatedProperties` / `unevaluatedItems` | not defined                   | not defined          | not defined    | not defined    | defined      | defined                 |
+| Boolean schemas                              | not allowed                   | not allowed          | allowed        | allowed        | allowed      | allowed                 |
+| `format` default                             | annotation                    | annotation           | annotation     | annotation     | annotation   | annotation              |
 
 `definitions` and `$defs` are accepted as aliases of each other, and `id` /
 `$id` only affect naming, so they never fail strict validation. Every other
 keyword above is treated as belonging to the dialects marked "defined".
+
+## Draft-03 spellings
+
+Draft-03 is not a subset of draft-06: the keywords were renamed, not dropped.
+The normalizer rewrites each one before the generators read it, so a draft-03
+document does not need a separate code path:
+
+| Draft-03                                        | Normalized to                           |
+| ----------------------------------------------- | --------------------------------------- |
+| `required: true` on a property                  | the parent's `required` array           |
+| `divisibleBy`                                   | `multipleOf`                            |
+| `extends` (schema or array)                     | `allOf`                                 |
+| `disallow` (type names, schemas)                | `not`                                   |
+| boolean `exclusiveMinimum` / `exclusiveMaximum` | numeric bounds                          |
+| `type` entries that are schemas                 | `anyOf`                                 |
+| `dependencies` with a string                    | `dependencies` with a one-element array |
+
+The `id` keyword and the legacy format names are resolved in place: `id` is
+used for base URIs, `ip-address` maps to `ipv4`, `host-name` to the legacy
+hostname rules, `time` to `hh:mm:ss` without an offset, and `color` is the
+draft-03 CSS color format. Parse errors and warnings report the draft-03
+spellings, not the normalized ones.
 
 ## Keyword policy
 
@@ -115,7 +143,9 @@ schema.json is not a valid draft-07 JSON Schema:
 ```
 
 `--validate` uses Ajv and dispatches to the draft the parser resolved:
-draft-04, draft-06, draft-07, 2019-09 or 2020-12. A document without `$schema`
+draft-04, draft-06, draft-07, 2019-09 or 2020-12. Ajv has no draft-03
+meta-schema, so a draft-03 document needs another validator (`--validator` or
+`validateSchema`). A document without `$schema`
 is validated with the root's dialect, and `--dialect` / `--fallback-dialect`
 apply exactly as they do to generation. Every resolved document is checked,
 including `$ref` targets, and all findings are reported before anything is
@@ -171,7 +201,7 @@ export default (schema, { dialect, filePath }) => [];
 Generators read the dialect from each node instead of guessing it from the
 keywords:
 
-- **`$ref` siblings** — draft-04/06/07 emit only the reference and ignore
+- **`$ref` siblings** — draft-03/04/06/07 emit only the reference and ignore
   everything next to it. 2019-09/2020-12 intersect the reference with its
   sibling constraints.
 - **Tuples** — `items[]` + `additionalItems` before 2020-12, `prefixItems` +

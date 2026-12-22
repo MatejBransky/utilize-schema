@@ -4,6 +4,7 @@ import {
 	formats,
 	formatBase64,
 	formatBase64Url,
+	formatColorLegacy,
 	formatCidrv4,
 	formatCidrv6,
 	formatCuid,
@@ -26,6 +27,7 @@ import {
 	formatRegex,
 	formatRelativeJsonPointer,
 	formatTime,
+	formatTimeLegacy,
 	formatUlid,
 	formatUri,
 	formatUriReference,
@@ -39,6 +41,7 @@ import {
 	formatNameFor,
 	formatPattern,
 	hasFormatValidator,
+	validationFormatName,
 } from '../src/formatRuntime';
 
 describe('formatPattern', () => {
@@ -251,4 +254,47 @@ describe('format names', () => {
 		expect(formatNameFor('email', formatNames, usedNames)).toBe('formatEmail1');
 		expect(formatNameFor('email', formatNames, usedNames)).toBe('formatEmail1');
 	});
+});
+
+describe('draft-03 formats', () => {
+	test('accepts CSS color keywords and three or six digit hex codes', () => {
+		expect(formatColorLegacy('fuchsia')).toBe(true);
+		expect(formatColorLegacy('RebeccaPurple')).toBe(true);
+		expect(formatColorLegacy('#C89')).toBe(true);
+		expect(formatColorLegacy('#CC8899')).toBe(true);
+		expect(formatColorLegacy('#00332520')).toBe(false);
+		expect(formatColorLegacy('puce')).toBe(false);
+		expect(formatColorLegacy('light_grayish_red-violet')).toBe(false);
+	});
+
+	test('accepts hh:mm:ss without an offset', () => {
+		expect(formatTimeLegacy('08:30:06')).toBe(true);
+		expect(formatTimeLegacy('23:59:59')).toBe(true);
+		expect(formatTimeLegacy('8:30 AM')).toBe(false);
+		expect(formatTimeLegacy('2020-11-28T23:55:45Z')).toBe(false);
+		expect(formatTimeLegacy('08:30:06Z')).toBe(false);
+	});
+
+	test('maps the legacy format names to their validators', () => {
+		expect(validationFormatName('ip-address', 'draft-03')).toBe('ipv4');
+		expect(validationFormatName('host-name', 'draft-03')).toBe('hostname-legacy');
+		expect(validationFormatName('time', 'draft-03')).toBe('time-legacy');
+		expect(validationFormatName('hostname', 'draft-06')).toBe('hostname-legacy');
+		expect(validationFormatName('hostname', 'draft-07')).toBe('hostname');
+		expect(validationFormatName('email', 'draft-03')).toBe('email');
+	});
+
+	test('maps color only in draft-03', () => {
+		expect(validationFormatName('color', 'draft-03')).toBe('color-legacy');
+		expect(validationFormatName('color', 'draft-07')).toBe('color');
+		expect(hasFormatValidator('color')).toBe(false);
+	});
+
+	test.each(['time-legacy', 'color-legacy', 'hostname-legacy'])(
+		'does not let a schema ask for the internal %s validator',
+		(format) => {
+			expect(validationFormatName(format, 'draft-03')).toBeUndefined();
+			expect(validationFormatName(format, 'draft-07')).toBeUndefined();
+		}
+	);
 });

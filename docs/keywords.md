@@ -10,8 +10,8 @@ and is pinned in the package's baseline, so it cannot drift silently.
 
 ## Conformance numbers
 
-All three generators are checked for draft-04, draft-06, draft-07, 2019-09 and
-2020-12. The numbers below are draft-07:
+All three generators are checked for draft-03, draft-04, draft-06, draft-07,
+2019-09 and 2020-12. The numbers below are draft-07:
 
 - **Zod:** 304 of 304 cases (1,655 of 1,655 assertions) pass.
 - **Effect Schema:** 304 of 304 cases (1,655 of 1,655 assertions) pass.

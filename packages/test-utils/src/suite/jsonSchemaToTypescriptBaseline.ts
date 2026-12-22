@@ -25,6 +25,14 @@ export interface DialectStats {
 }
 
 export const baseline = {
+	'draft-03': {
+		cases: 169,
+		passing: 145,
+		typeGaps: 0,
+		gaps: 24,
+		instances: 613,
+		passingInstances: 571,
+	},
 	'draft-04': {
 		cases: 187,
 		passing: 78,

@@ -4,6 +4,12 @@ import { describe, expect, test } from 'vitest';
 
 import { compile, compileToSchema } from './test-utils';
 
+/** Validators only a dialect's own format spelling reaches, never a schema directly. */
+const internalFormatNames = ['hostname-legacy', 'time-legacy', 'color-legacy'];
+const schemaFormatNames = Object.keys(formats).filter(
+	(format) => !internalFormatNames.includes(format)
+);
+
 describe('formatMode', () => {
 	test('asserts a known format by default', async () => {
 		const code = await compile({ type: 'string', format: 'email' });
@@ -32,7 +38,7 @@ describe('formatMode', () => {
 		expect(code).not.toContain('isPattern');
 	});
 
-	test.each(Object.keys(formats))('imports the %s validator', async (format) => {
+	test.each(schemaFormatNames)('imports the %s validator', async (format) => {
 		const code = await compile({ type: 'string', format }, { formatMode: 'assert' });
 
 		expect(code).toContain("from '@utilize/json-schema/formats'");
@@ -160,6 +166,33 @@ describe('formatMode', () => {
 
 		expect(Schema.is(Root)('ab--cd.example')).toBe(true);
 		expect(Schema.is(Root)('-hostname')).toBe(false);
+	});
+
+	test('asserts color as a CSS color in draft-03', async () => {
+		const Root = await compileToSchema(
+			{ $schema: 'http://json-schema.org/draft-03/schema#', type: 'string', format: 'color' },
+			{ formatMode: 'assert' }
+		);
+
+		expect(Schema.is(Root)('#fff')).toBe(true);
+		expect(Schema.is(Root)('rgb(0, 0, 0)')).toBe(false);
+	});
+
+	test('ignores color in draft-07, which does not define it', async () => {
+		const Root = await compileToSchema(
+			{ $schema: 'http://json-schema.org/draft-07/schema#', type: 'string', format: 'color' },
+			{ formatMode: 'assert' }
+		);
+
+		expect(Schema.is(Root)('rgb(0, 0, 0)')).toBe(true);
+	});
+
+	test.each(internalFormatNames)('ignores the internal %s validator name', async (format) => {
+		const typed = await compile({ type: 'string', format }, { formatMode: 'assert' });
+		const untyped = await compile({ format }, { formatMode: 'assert' });
+
+		expect(typed).not.toContain('@utilize/json-schema/formats');
+		expect(untyped).not.toContain('@utilize/json-schema/formats');
 	});
 
 	test.each([

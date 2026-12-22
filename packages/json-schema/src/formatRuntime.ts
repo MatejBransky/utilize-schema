@@ -1,6 +1,7 @@
 import { formatConstantBase } from './formatName';
 import { exactEnd } from './formatSources';
 import { formats } from './formats';
+import type { DialectId } from './dialect';
 
 import { allocateName } from './resolveName';
 
@@ -36,6 +37,60 @@ export function formatPattern(format: string): string | undefined {
  */
 export function hasFormatValidator(format: string): boolean {
 	return Object.hasOwn(formats, format);
+}
+
+/**
+ * Validators that only a dialect's own spelling reaches, such as draft-03's
+ * `time`. Their names are internal: a schema that writes one itself uses a
+ * format no dialect defines, so it stays unvalidated like any unknown format.
+ */
+const internalFormatNames: ReadonlySet<string> = new Set([
+	'hostname-legacy',
+	'time-legacy',
+	'color-legacy',
+]);
+
+/**
+ * Draft-03 names for formats that later drafts renamed, dropped or redefined.
+ * `color` and `time` only carry these rules in draft-03: from draft-04 on
+ * `color` is unknown and `time` is the RFC 3339 time with an offset.
+ */
+const draft03FormatNames: ReadonlyMap<string, string> = new Map([
+	['ip-address', 'ipv4'],
+	['host-name', 'hostname-legacy'],
+	['time', 'time-legacy'],
+	['color', 'color-legacy'],
+]);
+
+/** Dialects that accept the wider hostname rules the later ones tightened. */
+const legacyHostnameDialects: ReadonlySet<DialectId> = new Set([
+	'draft-03',
+	'draft-04',
+	'draft-06',
+]);
+
+/**
+ * The validator name for a `format`, or `undefined` when the name is one of
+ * the internal validator names, which no schema can ask for directly.
+ */
+export function validationFormatName(format: string, dialect: DialectId): string | undefined {
+	if (internalFormatNames.has(format)) {
+		return undefined;
+	}
+
+	if (dialect === 'draft-03') {
+		const draft03Name = draft03FormatNames.get(format);
+
+		if (draft03Name !== undefined) {
+			return draft03Name;
+		}
+	}
+
+	if (format === 'hostname' && legacyHostnameDialects.has(dialect)) {
+		return 'hostname-legacy';
+	}
+
+	return format;
 }
 
 /** Allocates one reusable import name per format within a generated module. */

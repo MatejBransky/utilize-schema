@@ -1,5 +1,5 @@
 import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
-import { hasFormatValidator } from '@utilize/json-schema';
+import { hasFormatValidator, validationFormatName } from '@utilize/json-schema';
 
 import { createGenerator } from './createGenerator';
 import type { GeneratorContext } from './types';
@@ -66,11 +66,12 @@ export function isKnownFormat(format: string, context: GeneratorContext): boolea
 }
 
 function formatExpression(format: string, context: GeneratorContext) {
-	const validationFormat =
-		format === 'hostname' &&
-		(context.dialect.id === 'draft-04' || context.dialect.id === 'draft-06')
-			? 'hostname-legacy'
-			: format;
+	const validationFormat = validationFormatName(format, context.dialect.id);
+
+	if (validationFormat === undefined) {
+		return undefined;
+	}
+
 	const method = ownValue(formatToZodMethod, validationFormat);
 
 	if (method) {

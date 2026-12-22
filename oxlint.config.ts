@@ -119,6 +119,7 @@ export default defineConfig({
 			// values before they reach the parser, and tests build fixtures.
 			files: [
 				'packages/json-schema/src/dialect.ts',
+				'packages/json-schema/src/draft03Required.ts',
 				'packages/json-schema/src/externalSchemas.ts',
 				'packages/json-schema/src/identifiers.ts',
 				'packages/json-schema/src/narrow.ts',

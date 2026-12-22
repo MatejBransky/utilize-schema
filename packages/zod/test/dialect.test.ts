@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 
 import { compileToZod, generateCode, schemaWithExtensions } from './test-utils';
 
+const draft03 = 'http://json-schema.org/draft-03/schema#';
 const draft04 = 'http://json-schema.org/draft-04/schema#';
 const draft06 = 'http://json-schema.org/draft-06/schema#';
 const draft07 = 'http://json-schema.org/draft-07/schema#';
@@ -224,5 +225,66 @@ describe('keywords outside the dialect', () => {
 		expect(Root.safeParse([]).success).toBe(true);
 		expect(Root.safeParse(['a']).success).toBe(true);
 		expect(Root.safeParse(['a', 1]).success).toBe(false);
+	});
+});
+
+describe('draft-03 formats', () => {
+	test('draft-03 validates color as a CSS color', async () => {
+		const schema = { $schema: draft03, type: 'string', format: 'color' } satisfies JSONSchema;
+
+		const Root = await compileToZod(schema, { formatMode: 'assert' });
+
+		expect(Root.safeParse('#fff').success).toBe(true);
+		expect(Root.safeParse('rgb(0, 0, 0)').success).toBe(false);
+	});
+
+	test('draft-07 ignores color, which it does not define', async () => {
+		const schema = { $schema: draft07, type: 'string', format: 'color' } satisfies JSONSchema;
+
+		const Root = await compileToZod(schema, { formatMode: 'assert' });
+
+		expect(Root.safeParse('rgb(0, 0, 0)').success).toBe(true);
+	});
+
+	test.each(['time-legacy', 'color-legacy', 'hostname-legacy'])(
+		'ignores the internal %s validator name',
+		async (format) => {
+			const Root = await compileToZod(
+				{ $schema: draft07, type: 'string', format },
+				{ formatMode: 'assert' }
+			);
+
+			expect(Root.safeParse('not valid for any format').success).toBe(true);
+		}
+	);
+});
+
+describe('draft-03 required', () => {
+	test('a required flag on a $ref target makes the property required', async () => {
+		const schema = {
+			$schema: draft03,
+			type: 'object',
+			properties: { name: { $ref: '#/definitions/name' } },
+			definitions: { name: schemaWithExtensions({ type: 'string' }, { required: true }) },
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse({ name: 'x' }).success).toBe(true);
+		expect(Root.safeParse({}).success).toBe(false);
+	});
+});
+
+describe('draft-03 exclusive bounds', () => {
+	test('applies a boolean exclusiveMinimum with keywordPolicy error', async () => {
+		const schema = schemaWithExtensions(
+			{ $schema: draft03, type: 'number', minimum: 5 },
+			{ exclusiveMinimum: true }
+		);
+
+		const Root = await compileToZod(schema, { keywordPolicy: 'error' });
+
+		expect(Root.safeParse(6).success).toBe(true);
+		expect(Root.safeParse(5).success).toBe(false);
 	});
 });

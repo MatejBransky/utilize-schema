@@ -21,6 +21,7 @@ const twentyTwentyTwelve = 'https://json-schema.org/draft/2020-12/schema';
 
 describe('detectDialect', () => {
 	test.each([
+		['http://json-schema.org/draft-03/schema#', 'draft-03'],
 		['http://json-schema.org/draft-04/schema#', 'draft-04'],
 		['http://json-schema.org/draft-06/schema#', 'draft-06'],
 		['http://json-schema.org/draft-07/schema#', 'draft-07'],
@@ -93,6 +94,146 @@ describe('prepareSchema', () => {
 		expect(map.get(schema)).toEqual({
 			dialect: dialects['2020-12'],
 			source: 'declared',
+		});
+	});
+
+	test('normalizes the draft-03 spellings', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'object',
+			properties: {
+				age: { type: 'integer', divisibleBy: 5, required: true },
+				score: { type: 'number', divisibleBy: 0.5, required: false },
+			},
+			extends: { properties: { base: { type: 'string', required: true } } },
+			disallow: ['integer', 'boolean'],
+			dependencies: { age: 'score' },
+			maximum: 3,
+			exclusiveMaximum: true,
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'object',
+			properties: {
+				age: { type: 'integer', multipleOf: 5 },
+				score: { type: 'number', multipleOf: 0.5 },
+			},
+			required: ['age'],
+			not: { anyOf: [{ type: 'integer' }, { type: 'boolean' }] },
+			dependencies: { age: ['score'] },
+			maximum: 3,
+			exclusiveMaximum: 3,
+			allOf: [{ properties: { base: { type: 'string' } }, required: ['base'] }],
+		});
+	});
+
+	test('makes a draft-03 property required through its $ref', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			properties: { name: { $ref: '#/definitions/name' } },
+			definitions: { name: { type: 'string', required: true } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			properties: { name: { $ref: '#/definitions/name' } },
+			required: ['name'],
+			definitions: { name: { type: 'string' } },
+		});
+	});
+
+	test('makes a draft-03 property required through a ref target normalized first', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			definitions: {
+				name: { type: 'string', required: true },
+				person: { properties: { name: { $ref: '#/definitions/name' } } },
+			},
+			$ref: '#/definitions/person',
+		};
+
+		prepareSchema(schema);
+
+		expect(schema.definitions.person).toEqual({
+			properties: { name: { $ref: '#/definitions/name' } },
+			required: ['name'],
+		});
+	});
+
+	test('follows a chain of draft-03 refs to the required flag', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			properties: { name: { $ref: '#/definitions/alias' } },
+			definitions: {
+				alias: { $ref: '#/definitions/name' },
+				name: { type: 'string', required: true },
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toMatchObject({ required: ['name'] });
+	});
+
+	test('stops at a draft-03 ref cycle without a required flag', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			properties: { loop: { $ref: '#/definitions/a' }, self: { $ref: '#' } },
+			definitions: { a: { $ref: '#/definitions/b' }, b: { $ref: '#/definitions/a' } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).not.toHaveProperty('required');
+	});
+
+	test('accepts the draft-03 boolean exclusive bounds as valid', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'number',
+			minimum: 5,
+			exclusiveMinimum: true,
+			maximum: 10,
+			exclusiveMaximum: false,
+		};
+		const issues: DialectIssue[] = [];
+
+		expect(() => prepareSchema(structuredClone(schema), { keywordPolicy: 'error' })).not.toThrow();
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues).toEqual([]);
+		expect(schema).toMatchObject({ minimum: 5, exclusiveMinimum: 5, maximum: 10 });
+		expect(schema).not.toHaveProperty('exclusiveMaximum');
+	});
+
+	test('reports a numeric exclusive bound in draft-03', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'number',
+			exclusiveMinimum: 5,
+		};
+
+		expect(() => prepareSchema(schema, { keywordPolicy: 'error' })).toThrow(
+			'"exclusiveMinimum" must be a boolean in draft-03.'
+		);
+	});
+
+	test('normalizes a draft-03 type union with schemas', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: ['string', { type: 'number', minimum: 10 }],
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			anyOf: [{ type: 'string' }, { type: 'number', minimum: 10 }],
 		});
 	});
 

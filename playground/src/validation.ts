@@ -35,6 +35,10 @@ function validateFile(parsed: ParsedFile, problems: Problem[]): void {
 		return;
 	}
 
+	if (!hasMetaSchema(schema)) {
+		return;
+	}
+
 	const ajv = getAjv(schema);
 
 	try {
@@ -54,6 +58,15 @@ function validateFile(parsed: ParsedFile, problems: Problem[]): void {
 			});
 		}
 	}
+}
+
+/** Ajv 8 has no draft-03 meta-schema, so there is nothing to validate against. */
+function hasMetaSchema(schema: unknown): boolean {
+	return !(
+		isPlainObject(schema) &&
+		typeof schema.$schema === 'string' &&
+		/draft-03/.test(schema.$schema)
+	);
 }
 
 function appendValidationErrors(parsed: ParsedFile, ajv: Ajv, problems: Problem[]): void {
