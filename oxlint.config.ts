@@ -120,8 +120,10 @@ export default defineConfig({
 			files: [
 				'packages/json-schema/src/dialect.ts',
 				'packages/json-schema/src/draft03Required.ts',
+				'packages/json-schema/src/legacyOptional.ts',
 				'packages/json-schema/src/externalSchemas.ts',
 				'packages/json-schema/src/identifiers.ts',
+				'packages/json-schema/src/legacyRequired.ts',
 				'packages/json-schema/src/narrow.ts',
 				'packages/json-schema/src/normalize.ts',
 				'packages/json-schema/src/parser.ts',

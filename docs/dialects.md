@@ -8,11 +8,12 @@ shapes.
 
 ## Supported dialects
 
-`draft-03`, `draft-04`, `draft-06`, `draft-07`, `2019-09` and `2020-12`.
+`draft-02`, `draft-03`, `draft-04`, `draft-06`, `draft-07`, `2019-09` and
+`2020-12`.
 
 The dialect is read per **resource**: the document root and every subschema
-that declares a non-fragment `$id` (`id` in draft-03 and draft-04) or its own
-`$schema`. An
+that declares a non-fragment `$id` (`id` in draft-02, draft-03 and draft-04) or
+its own `$schema`. An
 embedded resource without `$schema` inherits the dialect of its parent. A
 schema without `$schema` falls back to `draft-07` unless `fallbackDialect` says
 otherwise.
@@ -66,6 +67,24 @@ hostname rules, `time` to `hh:mm:ss` without an offset, and `color` is the
 draft-03 CSS color format. Parse errors and warnings report the draft-03
 spellings, not the normalized ones.
 
+## Draft-02 spellings
+
+Draft-02 predates the official test suite, so it is covered by the repository's
+own tests instead of a baseline. It uses three keywords draft-03 replaced:
+
+| Draft-02                                            | Normalized to                                    |
+| --------------------------------------------------- | ------------------------------------------------ |
+| property without `optional: true`                   | the parent's `required` array (required default) |
+| `requires: "name"`                                  | `dependencies: { name: ["name"] }`               |
+| `requires: {schema}`                                | `dependencies: { name: schema }`                 |
+| `minimumCanEqual: false` / `maximumCanEqual: false` | numeric `exclusiveMinimum` / `exclusiveMaximum`  |
+| `divisibleBy`                                       | `multipleOf`                                     |
+
+The `extends`, `disallow`, `id` and schema-valued `type` spellings behave as in
+draft-03, and so do the `ip-address`, `time` and `color` formats. Draft-02 has
+no `host-name` format; draft-03 added it. Ajv has no draft-02 meta-schema, so `--validate` needs another
+validator for these documents.
+
 ## Keyword policy
 
 Generating code that applies a keyword the dialect does not define makes the
@@ -100,8 +119,17 @@ await compile({
   keep generated code faithful to the declared dialect.
 - `keywordPolicy: 'ignore'` does not report foreign keywords.
 
-The policy only decides how foreign keywords are reported. The parser keeps
-them in the schema, and the generators skip them (see [Generation](#generation)).
+The policy only decides how foreign keywords are reported, not what happens to
+them. That depends on the dialect:
+
+- **draft-04 and newer** keep foreign keywords in the schema, and the generators
+  skip the ones that would change validation (see [Generation](#generation)).
+  Annotations such as `deprecated`, `readOnly` and `examples` are neither
+  reported nor skipped, so they work in every one of these dialects.
+- **draft-02 and draft-03** report every standard keyword the dialect does not
+  define. When the dialect was declared or forced, the keyword is also removed
+  before generation; as the fallback dialect it is kept best effort.
+
 Valid keywords that no generator supports yet (`$dynamicRef`, `$recursiveRef`)
 always fail, whatever the policy.
 
@@ -212,6 +240,8 @@ keywords:
   `unevaluated*` and `$defs` only take effect in dialects that define them.
   With `'warn'` or `'ignore'` a foreign keyword is dropped, so the generated
   schema matches the standard instead of being stricter.
+  Draft-02 and draft-03 are stricter: every standard keyword they do not define
+  is removed before generation.
 
 ## Metadata
 

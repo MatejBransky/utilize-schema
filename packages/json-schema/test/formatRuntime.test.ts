@@ -290,6 +290,14 @@ describe('draft-03 formats', () => {
 		expect(hasFormatValidator('color')).toBe(false);
 	});
 
+	test('maps the formats draft-02 defines like draft-03', () => {
+		expect(validationFormatName('ip-address', 'draft-02')).toBe('ipv4');
+		expect(validationFormatName('time', 'draft-02')).toBe('time-legacy');
+		expect(validationFormatName('color', 'draft-02')).toBe('color-legacy');
+		// Draft-02 has no host-name format; draft-03 added it.
+		expect(validationFormatName('host-name', 'draft-02')).toBe('host-name');
+	});
+
 	test.each(['time-legacy', 'color-legacy', 'hostname-legacy'])(
 		'does not let a schema ask for the internal %s validator',
 		(format) => {

@@ -134,7 +134,7 @@ inference described above.
 
 `--validate` checks each resolved document against the meta-schema of its
 dialect before generating; install `ajv` to use it (draft-04 schemas also
-need `ajv-draft-04`, and Ajv has no draft-03 meta-schema), or pass
+need `ajv-draft-04`, and Ajv has no draft-02 or draft-03 meta-schema), or pass
 `--validator <module>` for another validator. See
 [docs/dialects.md](../../docs/dialects.md#schema-validation).
 
@@ -187,6 +187,7 @@ full table is in [docs/keywords.md](../../docs/keywords.md#typescript).
 
 The badges link here. Numbers for every measured dialect live in
 [baseline.ts](test/suite/baseline.ts); every dialect is listed case by case.
+Draft-02 predates the suite and is covered by unit tests instead.
 
 | Dialect  | Cases passing | Where the gaps are                                                                                                       |
 | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------ |

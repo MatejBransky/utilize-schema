@@ -273,6 +273,25 @@ describe('draft-03 required', () => {
 		expect(Root.safeParse({ name: 'x' }).success).toBe(true);
 		expect(Root.safeParse({}).success).toBe(false);
 	});
+
+	test('keeps the required array of a nested object', async () => {
+		const schema = {
+			$schema: draft03,
+			type: 'object',
+			properties: {
+				address: {
+					type: 'object',
+					properties: { city: { type: 'string' } },
+					required: ['city'],
+				},
+			},
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse({ address: { city: 'x' } }).success).toBe(true);
+		expect(Root.safeParse({ address: {} }).success).toBe(false);
+	});
 });
 
 describe('draft-03 exclusive bounds', () => {
@@ -287,4 +306,91 @@ describe('draft-03 exclusive bounds', () => {
 		expect(Root.safeParse(6).success).toBe(true);
 		expect(Root.safeParse(5).success).toBe(false);
 	});
+});
+
+describe('draft-02', () => {
+	const draft02 = 'http://json-schema.org/draft-02/schema#';
+
+	test('draft-02 requires adds a property dependency', async () => {
+		const town: JSONSchema & { requires: string; optional: boolean } = {
+			type: 'string',
+			requires: 'state',
+			optional: true,
+		};
+		const state: JSONSchema & { optional: boolean } = { type: 'string', optional: true };
+		const Root = await compileToZod({
+			$schema: draft02,
+			type: 'object',
+			properties: { town, state },
+		});
+
+		expect(Root.safeParse({}).success).toBe(true);
+		expect(Root.safeParse({ town: 'x', state: 'y' }).success).toBe(true);
+		expect(Root.safeParse({ town: 'x' }).success).toBe(false);
+	});
+
+	test('draft-02 minimumCanEqual and divisibleBy', async () => {
+		const bounds: JSONSchema & { minimumCanEqual: boolean; divisibleBy: number } = {
+			type: 'number',
+			minimum: 5,
+			minimumCanEqual: false,
+			divisibleBy: 0.5,
+		};
+		const Root = await compileToZod({ $schema: draft02, ...bounds });
+
+		expect(Root.safeParse(5).success).toBe(false);
+		expect(Root.safeParse(5.5).success).toBe(true);
+		expect(Root.safeParse(5.25).success).toBe(false);
+	});
+
+	test('draft-02 optional on a $ref target leaves the property optional', async () => {
+		const nickname: JSONSchema & { optional: boolean } = { type: 'string', optional: true };
+		const schema = {
+			$schema: draft02,
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname },
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema);
+
+		expect(Root.safeParse({ name: 'x' }).success).toBe(true);
+		expect(Root.safeParse({}).success).toBe(false);
+	});
+
+	test('draft-02 ignores later-draft keywords with keywordPolicy ignore', async () => {
+		const schema = {
+			$schema: draft02,
+			type: 'number',
+			multipleOf: 2,
+			allOf: [{ minimum: 0 }],
+		} satisfies JSONSchema;
+
+		const Root = await compileToZod(schema, { keywordPolicy: 'ignore' });
+
+		expect(Root.safeParse(3).success).toBe(true);
+	});
+
+	test.each([
+		['time', '08:30:06', '08:30:06Z'],
+		['ip-address', '192.168.0.1', '::1'],
+		['color', '#fff', 'rgb(0, 0, 0)'],
+	])('validates %s with the draft-02 meaning', async (format, valid, invalid) => {
+		const Root = await compileToZod(
+			{ $schema: draft02, type: 'string', format },
+			{ formatMode: 'assert' }
+		);
+
+		expect(Root.safeParse(valid).success).toBe(true);
+		expect(Root.safeParse(invalid).success).toBe(false);
+	});
+});
+
+test('keeps annotations a newer draft added when draft-07 is declared', async () => {
+	const schema = schemaWithExtensions({ $schema: draft07, type: 'string' }, { deprecated: true });
+
+	expect(await generateCode(schema)).toContain('deprecated: true');
 });

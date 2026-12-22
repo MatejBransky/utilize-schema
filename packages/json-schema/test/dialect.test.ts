@@ -21,6 +21,8 @@ const twentyTwentyTwelve = 'https://json-schema.org/draft/2020-12/schema';
 
 describe('detectDialect', () => {
 	test.each([
+		['http://json-schema.org/draft-02/schema#', 'draft-02'],
+		['http://json-schema.org/draft-02/hyper-schema#', 'draft-02'],
 		['http://json-schema.org/draft-03/schema#', 'draft-03'],
 		['http://json-schema.org/draft-04/schema#', 'draft-04'],
 		['http://json-schema.org/draft-06/schema#', 'draft-06'],
@@ -192,6 +194,45 @@ describe('prepareSchema', () => {
 		expect(schema).not.toHaveProperty('required');
 	});
 
+	test('keeps the required array of a nested draft-03 object', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'object',
+			properties: {
+				address: {
+					type: 'object',
+					properties: { city: { type: 'string' } },
+					required: ['city'],
+				},
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema.properties.address).toHaveProperty('required', ['city']);
+		expect(schema).not.toHaveProperty('required');
+	});
+
+	test('keeps the required array of a draft-04 resource embedded in draft-03', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'object',
+			properties: {
+				address: {
+					$schema: 'http://json-schema.org/draft-04/schema#',
+					id: 'http://example.com/address',
+					type: 'object',
+					properties: { city: { type: 'string' } },
+					required: ['city'],
+				},
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema.properties.address).toHaveProperty('required', ['city']);
+	});
+
 	test('accepts the draft-03 boolean exclusive bounds as valid', () => {
 		const schema = {
 			$schema: 'http://json-schema.org/draft-03/schema#',
@@ -235,6 +276,229 @@ describe('prepareSchema', () => {
 			$schema: 'http://json-schema.org/draft-03/schema#',
 			anyOf: [{ type: 'string' }, { type: 'number', minimum: 10 }],
 		});
+	});
+
+	test('normalizes the draft-02 spellings', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { type: 'string', optional: true },
+				town: { type: 'string', requires: 'state' },
+				state: { type: 'string', optional: true },
+				score: {
+					type: 'number',
+					minimum: 5,
+					minimumCanEqual: false,
+					divisibleBy: 0.5,
+				},
+			},
+			extends: { properties: { base: { type: 'string' } } },
+			disallow: 'boolean',
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { type: 'string' },
+				town: { type: 'string' },
+				state: { type: 'string' },
+				score: { type: 'number', minimum: 5, exclusiveMinimum: 5, multipleOf: 0.5 },
+			},
+			required: ['name', 'town', 'score'],
+			dependencies: { town: ['state'] },
+			not: { type: 'boolean' },
+			allOf: [{ properties: { base: { type: 'string' } }, required: ['base'] }],
+		});
+	});
+
+	test('makes a draft-02 property optional through its $ref', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			definitions: { nickname: { type: 'string', optional: true } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toEqual({
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+			required: ['name'],
+			definitions: { nickname: { type: 'string' } },
+		});
+	});
+
+	test('remembers a draft-02 optional flag when its target is normalized first', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			definitions: { nickname: { type: 'string', optional: true } },
+			type: 'object',
+			properties: {
+				name: { type: 'string' },
+				nickname: { $ref: '#/definitions/nickname' },
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toHaveProperty('required', ['name']);
+	});
+
+	test('follows a draft-02 ref chain to an optional flag', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: { nickname: { $ref: '#/definitions/alias' } },
+			definitions: {
+				alias: { $ref: '#/definitions/nickname' },
+				nickname: { type: 'string', optional: true },
+			},
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).not.toHaveProperty('required');
+	});
+
+	test('stops at a draft-02 ref cycle and keeps the property required', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'object',
+			properties: { loop: { $ref: '#/definitions/a' } },
+			definitions: { a: { $ref: '#/definitions/b' }, b: { $ref: '#/definitions/a' } },
+		};
+
+		prepareSchema(schema);
+
+		expect(schema).toHaveProperty('required', ['loop']);
+	});
+
+	test('reports and drops keywords from later drafts in draft-02', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-02/schema#',
+			type: 'number',
+			multipleOf: 2,
+			minProperties: 1,
+			maxProperties: 2,
+			patternProperties: { '^x': { type: 'string' } },
+			allOf: [{ minimum: 0 }],
+			anyOf: [{ maximum: 10 }],
+			oneOf: [{ type: 'number' }],
+			not: { type: 'string' },
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual([
+			'multipleOf',
+			'minProperties',
+			'maxProperties',
+			'patternProperties',
+			'allOf',
+			'anyOf',
+			'oneOf',
+			'not',
+		]);
+		expect(issues[0]).toMatchObject({
+			kind: 'unknown-keyword',
+			keyword: 'multipleOf',
+			dialect: 'draft-02',
+		});
+		expect(schema).toEqual({ $schema: 'http://json-schema.org/draft-02/schema#', type: 'number' });
+	});
+
+	test('rejects later-draft keywords in draft-02 with keywordPolicy error', () => {
+		expect(() =>
+			prepareSchema(
+				{
+					$schema: 'http://json-schema.org/draft-02/schema#',
+					type: 'number',
+					multipleOf: 2,
+				},
+				{ keywordPolicy: 'error' }
+			)
+		).toThrow(/"multipleOf" is not part of draft-02/);
+	});
+
+	test('reports and drops later-draft keywords in draft-03', () => {
+		const schema = {
+			$schema: 'http://json-schema.org/draft-03/schema#',
+			type: 'number',
+			multipleOf: 2,
+			allOf: [{ minimum: 0 }],
+			not: { type: 'string' },
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual(['multipleOf', 'allOf', 'not']);
+		expect(schema).toEqual({ $schema: 'http://json-schema.org/draft-03/schema#', type: 'number' });
+	});
+
+	test('keeps later-draft keywords when the dialect is only a fallback', () => {
+		const schema = {
+			type: 'array',
+			prefixItems: [{ type: 'string' }],
+			deprecated: true,
+		};
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems']);
+		expect(schema).toHaveProperty('prefixItems');
+		expect(schema).toHaveProperty('deprecated', true);
+	});
+
+	test.each(['http://json-schema.org/draft-04/schema#', draft07])(
+		'keeps later-draft annotations without reporting them in %s',
+		($schema) => {
+			const schema = {
+				$schema,
+				type: 'string',
+				$comment: 'internal',
+				deprecated: true,
+				examples: ['a'],
+				readOnly: true,
+			};
+			const original = structuredClone(schema);
+
+			prepareSchema(schema, { keywordPolicy: 'error' });
+
+			expect(schema).toEqual(original);
+		}
+	);
+
+	test('reports but keeps later-draft keywords when draft-07 is declared', () => {
+		const schema = {
+			$schema: draft07,
+			type: 'array',
+			prefixItems: [{ type: 'string' }],
+			dependentSchemas: { a: { type: 'object' } },
+		};
+		const original = structuredClone(schema);
+		const issues: DialectIssue[] = [];
+
+		prepareSchema(schema, { onDialectIssue: (issue) => issues.push(issue) });
+
+		expect(issues.map((issue) => issue.keyword)).toEqual(['prefixItems', 'dependentSchemas']);
+		expect(schema).toEqual(original);
 	});
 
 	test('visits a shared schema node only once', () => {

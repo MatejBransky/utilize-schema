@@ -1,4 +1,10 @@
-import { DialectError, dialects, keywordIssues, resolveDialect } from './dialect';
+import {
+	DialectError,
+	dialects,
+	dropsForeignKeywords,
+	keywordIssues,
+	resolveDialect,
+} from './dialect';
 import type {
 	Dialect,
 	DialectId,
@@ -10,6 +16,7 @@ import type {
 } from './dialect';
 import { Draft03RequiredHoister } from './draft03Required';
 import { SCHEMA_ARRAY_KEYWORDS, SCHEMA_MAP_KEYWORDS, SINGLE_SCHEMA_KEYWORDS } from './keywords';
+import { LegacyOptionalHoister } from './legacyOptional';
 import type { Path } from './model';
 import { isPlainObject } from './utils';
 
@@ -50,9 +57,11 @@ export function prepareSchema(schema: unknown, options: PrepareSchemaOptions = {
 
 class SchemaNormalizer {
 	private readonly map: DialectMap = new WeakMap();
+	private readonly originalNodes = new WeakSet<object>();
 	private readonly seen = new Set<unknown>();
 	private readonly policy: KeywordPolicy;
 	private readonly draft03Required: Draft03RequiredHoister;
+	private readonly legacyOptional: LegacyOptionalHoister;
 
 	constructor(
 		private readonly schema: unknown,
@@ -60,14 +69,40 @@ class SchemaNormalizer {
 	) {
 		this.policy = options.keywordPolicy ?? 'warn';
 		this.draft03Required = new Draft03RequiredHoister(schema);
+		this.legacyOptional = new LegacyOptionalHoister(schema);
 	}
 
 	normalize(): DialectMap {
 		const root = resolveDocumentDialect(this.schema, this.options);
 
+		this.markOriginalNodes(this.schema);
 		this.visit(this.schema, root, [], true);
 
 		return this.map;
+	}
+
+	private markOriginalNodes(root: unknown): void {
+		const pending = [root];
+
+		while (pending.length > 0) {
+			const value = pending.pop();
+
+			if (typeof value !== 'object' || value === null || this.originalNodes.has(value)) {
+				continue;
+			}
+
+			this.originalNodes.add(value);
+
+			if (Array.isArray(value)) {
+				for (const item of value as unknown[]) {
+					pending.push(item);
+				}
+			} else if (isPlainObject(value)) {
+				for (const item of Object.values(value)) {
+					pending.push(item);
+				}
+			}
+		}
 	}
 
 	private visit(
@@ -98,7 +133,11 @@ class SchemaNormalizer {
 	}
 
 	private visitBoolean(inherited: ResolvedDialect, path: Path): void {
-		if (inherited.dialect.id === 'draft-03' || inherited.dialect.id === 'draft-04') {
+		if (
+			inherited.dialect.id === 'draft-02' ||
+			inherited.dialect.id === 'draft-03' ||
+			inherited.dialect.id === 'draft-04'
+		) {
 			this.report(
 				{
 					kind: 'invalid-keyword',
@@ -124,9 +163,13 @@ class SchemaNormalizer {
 		const resolved = this.resolveNodeDialect(node, inherited, isDocumentRoot);
 
 		this.map.set(node, resolved);
-		this.reportNodeIssues(node, resolved, path);
+		if (this.originalNodes.has(node)) {
+			this.reportNodeIssues(node, resolved, path);
+		}
 		if (resolved.dialect.id === 'draft-03') {
 			this.draft03Required.hoist(node);
+		} else if (resolved.dialect.id === 'draft-02') {
+			this.legacyOptional.hoist(node);
 		}
 
 		normalizeNode(node, resolved.dialect, resolved.source);
@@ -159,13 +202,24 @@ class SchemaNormalizer {
 	): void {
 		for (const issue of keywordIssues(node, resolved.dialect)) {
 			// Without a declared dialect `unevaluated*` is mapped best effort
-			// (see `normalizeNode`), so it is not reported.
+			// (see `normalizeNode`), so it is not reported or dropped.
 			const bestEffortUnevaluated =
 				resolved.source === 'fallback' &&
 				(issue.keyword === 'unevaluatedProperties' || issue.keyword === 'unevaluatedItems');
 
-			if (!bestEffortUnevaluated) {
-				this.report({ ...issue, path }, resolved);
+			if (bestEffortUnevaluated) {
+				continue;
+			}
+
+			this.report({ ...issue, path }, resolved);
+
+			if (
+				issue.kind === 'unknown-keyword' &&
+				issue.keyword !== undefined &&
+				resolved.source !== 'fallback' &&
+				dropsForeignKeywords(resolved.dialect)
+			) {
+				delete node[issue.keyword];
 			}
 		}
 	}
@@ -340,6 +394,10 @@ function normalizeNode(
 	dialect: Dialect,
 	source: DialectSource
 ): void {
+	if (dialect.id === 'draft-02') {
+		normalizeDraft02Keywords(node);
+	}
+
 	if (dialect.id === 'draft-03') {
 		normalizeDraft03Keywords(node);
 	}
@@ -433,24 +491,94 @@ function toUnknownArray(value: unknown): unknown[] {
 	return Array.isArray(value) ? value.map((entry: unknown) => entry) : [value];
 }
 
+/** Draft-02 keywords: `optional`, `requires` and `divisibleBy`. */
+function normalizeDraft02Keywords(node: Record<string, unknown>): void {
+	normalizeLegacyExtends(node);
+	normalizeLegacyDisallow(node);
+	normalizeLegacyTypeUnion(node);
+	normalizeLegacyPropertyKeywords(node);
+	normalizeLegacyCanEqualBounds(node);
+	normalizeLegacyDivisibleBy(node);
+
+	delete node.optional;
+	delete node.requires;
+}
+
+/** Draft-01/02 property dependencies spell `requires` in the schema. */
+function normalizeLegacyPropertyKeywords(node: Record<string, unknown>): void {
+	if (!isPlainObject(node.properties)) {
+		return;
+	}
+
+	const dependencies = legacyPropertyDependencies(node.properties);
+
+	if (dependencies !== undefined) {
+		const existing = isPlainObject(node.dependencies) ? node.dependencies : {};
+
+		node.dependencies = { ...existing, ...dependencies };
+	}
+}
+
+/** The property dependencies draft-02 spells as `requires`. */
+function legacyPropertyDependencies(
+	properties: Record<string, unknown>
+): Record<string, unknown> | undefined {
+	const dependencies: Record<string, unknown> = {};
+	let found = false;
+
+	for (const [name, property] of Object.entries(properties)) {
+		if (!isPlainObject(property)) {
+			continue;
+		}
+
+		const requires = property.requires;
+
+		if (typeof requires === 'string') {
+			dependencies[name] = [requires];
+			found = true;
+		} else if (isPlainObject(requires)) {
+			dependencies[name] = requires;
+			found = true;
+		}
+
+		delete property.requires;
+	}
+
+	return found ? dependencies : undefined;
+}
+
+/** `minimumCanEqual: false` and `maximumCanEqual: false` make the bound exclusive. */
+function normalizeLegacyCanEqualBounds(node: Record<string, unknown>): void {
+	for (const [flag, bound, exclusive] of [
+		['minimumCanEqual', 'minimum', 'exclusiveMinimum'],
+		['maximumCanEqual', 'maximum', 'exclusiveMaximum'],
+	] as const) {
+		if (node[flag] === false && typeof node[bound] === 'number') {
+			node[exclusive] = node[bound];
+		}
+
+		delete node[flag];
+	}
+}
+
 /**
- * Rewrites the draft-03 keywords whose newer shape the generators expect.
+ * Draft-03 keywords whose newer shape the generators expect.
  * Draft-03 spells several constraints differently: `divisibleBy` became
  * `multipleOf`, `extends` became `allOf` and `disallow` became `not`. The
  * boolean `required` is hoisted by `Draft03RequiredHoister`, which needs the
  * whole document to follow `$ref`s.
  */
 function normalizeDraft03Keywords(node: Record<string, unknown>): void {
-	normalizeDraft03DivisibleBy(node);
-	normalizeDraft03Extends(node);
-	normalizeDraft03Disallow(node);
-	normalizeDraft03TypeUnion(node);
+	normalizeLegacyDivisibleBy(node);
+	normalizeLegacyExtends(node);
+	normalizeLegacyDisallow(node);
+	normalizeLegacyTypeUnion(node);
 	normalizeDraft03Dependencies(node);
 	// Draft-03 has the boolean `exclusiveMinimum` / `exclusiveMaximum` form.
 	normalizeDraft04ExclusiveBounds(node);
 }
 
-function normalizeDraft03DivisibleBy(node: Record<string, unknown>): void {
+function normalizeLegacyDivisibleBy(node: Record<string, unknown>): void {
 	// `divisibleBy` was renamed `multipleOf` in draft-04.
 	if (typeof node.divisibleBy === 'number' && node.multipleOf === undefined) {
 		node.multipleOf = node.divisibleBy;
@@ -459,7 +587,7 @@ function normalizeDraft03DivisibleBy(node: Record<string, unknown>): void {
 	delete node.divisibleBy;
 }
 
-function normalizeDraft03Extends(node: Record<string, unknown>): void {
+function normalizeLegacyExtends(node: Record<string, unknown>): void {
 	const value: unknown = node.extends;
 
 	if (value === undefined) {
@@ -472,7 +600,7 @@ function normalizeDraft03Extends(node: Record<string, unknown>): void {
 	delete node.extends;
 }
 
-function normalizeDraft03Disallow(node: Record<string, unknown>): void {
+function normalizeLegacyDisallow(node: Record<string, unknown>): void {
 	if (node.disallow === undefined) {
 		return;
 	}
@@ -498,7 +626,7 @@ function normalizeDraft03Dependencies(node: Record<string, unknown>): void {
 	}
 }
 
-function normalizeDraft03TypeUnion(node: Record<string, unknown>): void {
+function normalizeLegacyTypeUnion(node: Record<string, unknown>): void {
 	const { type } = node;
 
 	if (!Array.isArray(type) && !isPlainObject(type)) {

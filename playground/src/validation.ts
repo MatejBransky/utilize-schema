@@ -60,12 +60,15 @@ function validateFile(parsed: ParsedFile, problems: Problem[]): void {
 	}
 }
 
-/** Ajv 8 has no draft-03 meta-schema, so there is nothing to validate against. */
+/** `$schema` URIs of the dialects older than draft-04. */
+const PRE_DRAFT_04_SCHEMA_URI = /draft-0[23]/;
+
+/** Ajv 8 has no draft-02 or draft-03 meta-schema, so there is nothing to validate against. */
 function hasMetaSchema(schema: unknown): boolean {
 	return !(
 		isPlainObject(schema) &&
 		typeof schema.$schema === 'string' &&
-		/draft-03/.test(schema.$schema)
+		PRE_DRAFT_04_SCHEMA_URI.test(schema.$schema)
 	);
 }
 

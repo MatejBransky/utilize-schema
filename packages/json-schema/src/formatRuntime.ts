@@ -40,7 +40,7 @@ export function hasFormatValidator(format: string): boolean {
 }
 
 /**
- * Validators that only a dialect's own spelling reaches, such as draft-03's
+ * Validators that only a dialect's own spelling reaches, such as the draft-03
  * `time`. Their names are internal: a schema that writes one itself uses a
  * format no dialect defines, so it stays unvalidated like any unknown format.
  */
@@ -51,16 +51,26 @@ const internalFormatNames: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Draft-03 names for formats that later drafts renamed, dropped or redefined.
- * `color` and `time` only carry these rules in draft-03: from draft-04 on
- * `color` is unknown and `time` is the RFC 3339 time with an offset.
+ * Formats draft-02 and draft-03 define that later drafts renamed, dropped or
+ * redefined. `color` and `time` only carry these rules before draft-04: from
+ * draft-04 on `color` is unknown and `time` is the RFC 3339 time with an offset.
  */
-const draft03FormatNames: ReadonlyMap<string, string> = new Map([
+const draft02FormatNames: ReadonlyMap<string, string> = new Map([
 	['ip-address', 'ipv4'],
-	['host-name', 'hostname-legacy'],
 	['time', 'time-legacy'],
 	['color', 'color-legacy'],
 ]);
+
+/** Draft-03 also added `host-name`, which draft-04 renamed `hostname`. */
+const draft03FormatNames: ReadonlyMap<string, string> = new Map([
+	...draft02FormatNames,
+	['host-name', 'hostname-legacy'],
+]);
+
+const legacyFormatNames: Partial<Record<DialectId, ReadonlyMap<string, string>>> = {
+	'draft-02': draft02FormatNames,
+	'draft-03': draft03FormatNames,
+};
 
 /** Dialects that accept the wider hostname rules the later ones tightened. */
 const legacyHostnameDialects: ReadonlySet<DialectId> = new Set([
@@ -78,12 +88,10 @@ export function validationFormatName(format: string, dialect: DialectId): string
 		return undefined;
 	}
 
-	if (dialect === 'draft-03') {
-		const draft03Name = draft03FormatNames.get(format);
+	const legacyName = legacyFormatNames[dialect]?.get(format);
 
-		if (draft03Name !== undefined) {
-			return draft03Name;
-		}
+	if (legacyName !== undefined) {
+		return legacyName;
 	}
 
 	if (format === 'hostname' && legacyHostnameDialects.has(dialect)) {
