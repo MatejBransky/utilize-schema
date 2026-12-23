@@ -81,13 +81,13 @@ function onlyAllOfMember({ allOf = [] }: ParsedJSONSchemaObject): ParsedJSONSche
 }
 
 /**
- * True when the parser mapped `additionalProperties: false` from
+ * True when the parser copied `additionalProperties: false` from
  * `unevaluatedProperties`. Those keys also include the ones a neighbouring
  * `allOf` or `$ref` evaluates, which the other side of the intersection
  * declares, so the intersection alone is the closer match.
  */
 function standsForUnevaluated(schema: ParsedJSONSchemaObject): boolean {
-	return schema.unevaluatedProperties !== undefined;
+	return schema[Meta].additionalPropertiesFromUnevaluated === true;
 }
 
 /**

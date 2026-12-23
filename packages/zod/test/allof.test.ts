@@ -220,3 +220,16 @@ describe('unevaluatedProperties next to allOf', () => {
 		expect(Root.safeParse({ a: 'x' }).success).toBe(true);
 	});
 });
+
+describe('closed objects the key check must not miss or invent', () => {
+	test('checks explicit additionalProperties next to unevaluatedProperties', async () => {
+		const closedTwice: JSONSchema = { ...closedObject, unevaluatedProperties: false };
+		const Root = await compileToZod({
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			allOf: [closedTwice, { type: 'object' }],
+		});
+
+		expect(Root.safeParse({ a: 'x' }).success).toBe(true);
+		expect(Root.safeParse({ a: 'x', b: 1 }).success).toBe(false);
+	});
+});
