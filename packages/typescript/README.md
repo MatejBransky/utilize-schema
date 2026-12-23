@@ -83,7 +83,24 @@ await compile({
 });
 ```
 
-`compile()` accepts `externalSchemas` to serve absolute `$ref` URIs from
+`compile()` writes a "do not edit" banner at the top of the file. It holds no
+linter directive, because how generated code is linted is up to your project:
+ignore the generated files in your linter config, or pass your own
+`bannerComment`, which replaces the default one (`false` omits it). To write the
+banner of earlier versions, `/* eslint-disable */` included, put the directive
+in front of `DEFAULT_BANNER`:
+
+```ts
+import { compile, DEFAULT_BANNER } from '@utilize/typescript';
+
+await compile({
+  input: 'schema.json',
+  output: 'schema.generated.ts',
+  bannerComment: `/* eslint-disable */\n${DEFAULT_BANNER}`,
+});
+```
+
+`compile()` also accepts `externalSchemas` to serve absolute `$ref` URIs from
 memory, `customNameResolver(schema, usedNames)` to rename a
 declaration, `customSchemaResolver(schema)` to return a TypeScript type for a
 schema node, `validateSchema(schema, { dialect, filePath })` to reject an

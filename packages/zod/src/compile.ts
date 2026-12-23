@@ -52,7 +52,10 @@ export interface CompileOptions
 	customSchemaResolver?: CustomSchemaResolver;
 	/** Runs a formatter (for example Prettier) over the generated code. */
 	format?: CodeFormatter | false;
-	/** Header prepended to the generated file. Pass `false` to omit it. */
+	/**
+	 * Header prepended to the generated file in place of `DEFAULT_BANNER`, for
+	 * example to add a linter directive. Pass `false` to omit it.
+	 */
 	bannerComment?: string | false;
 	/** Documents served for absolute `$ref` URIs, keyed by retrieval URI. */
 	externalSchemas?: ExternalSchemas;

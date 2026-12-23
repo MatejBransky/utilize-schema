@@ -11,6 +11,7 @@ const recordSchema = { type: 'object', additionalProperties: { type: 'integer' }
 const PROTO_CHECK = "Object.getOwnPropertyDescriptor(value, '__proto__')";
 const doubleSchema: JSONSchema = { type: 'number', format: 'double' };
 const NUMBER_WITH_META = 'z.number().meta(';
+const CUSTOM_BANNER = '/* eslint-disable */\n/* Generated, do not edit. */\n\n';
 
 const directories: string[] = [];
 
@@ -70,9 +71,9 @@ describe('compile', () => {
 		await writeFile(join(directory, 'schema.json'), JSON.stringify({ type: 'string' }));
 
 		await compile({ input: 'schema.json', cwd: directory });
-		expect(await readFile(join(directory, 'schema.generated.ts'), 'utf8')).toContain(
-			'DO NOT MODIFY IT BY HAND'
-		);
+		const withDefaultBanner = await readFile(join(directory, 'schema.generated.ts'), 'utf8');
+		expect(withDefaultBanner).toContain('DO NOT MODIFY IT BY HAND');
+		expect(withDefaultBanner).not.toContain('eslint-disable');
 
 		await compile({
 			input: 'schema.json',
@@ -82,6 +83,19 @@ describe('compile', () => {
 		});
 		expect(await readFile(join(directory, 'no-banner.ts'), 'utf8')).not.toContain(
 			'DO NOT MODIFY IT BY HAND'
+		);
+	});
+
+	test('writes a custom bannerComment in place of the default one', async () => {
+		vi.spyOn(console, 'log').mockImplementation(() => {});
+		const directory = await makeDirectory();
+		const schema: JSONSchema = { type: 'string' };
+		await writeFile(join(directory, 'schema.json'), JSON.stringify(schema));
+
+		await compile({ input: 'schema.json', cwd: directory, bannerComment: CUSTOM_BANNER });
+
+		expect(await readFile(join(directory, 'schema.generated.ts'), 'utf8')).toBe(
+			`${CUSTOM_BANNER}${await compileSchema(schema, { cwd: directory, fileName: 'schema.json' })}`
 		);
 	});
 
