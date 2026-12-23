@@ -175,6 +175,12 @@ function renderObjectExpression(
 	context: GeneratorContext,
 	generateSchema: Recursion['generateSchema']
 ): string {
+	const recordPattern = singlePatternOf(schema);
+
+	if (recordPattern) {
+		return renderPatternRecord(recordPattern, context, generateSchema);
+	}
+
 	if (patterns.length > 0) {
 		return ts`z.looseObject({
         ${allProperties}
@@ -201,6 +207,48 @@ function renderObjectExpression(
       ${allProperties}
     })${catchAllPart}${requiredCheck}`;
 }
+
+/**
+ * The only pattern of an object that allows no other keys, or `undefined` when
+ * the object has other keys or patterns. Such an object is generated as a
+ * `z.record()`, which keeps the value type of the pattern.
+ */
+export function singlePatternOf(
+	schema: ParsedJSONSchemaObject
+): [string, ParsedJSONSchemaObject] | undefined {
+	const [pattern, ...otherPatterns] = Object.entries(schema.patternProperties ?? {});
+	const allowsOnlyPatternKeys =
+		schema.additionalProperties === false &&
+		Object.keys(schema.properties ?? {}).length === 0 &&
+		!schema.required?.length;
+
+	return allowsOnlyPatternKeys && otherPatterns.length === 0 ? pattern : undefined;
+}
+
+/**
+ * A refinement checks the keys instead of a regex key schema:
+ * `z.intersection()` drops the `invalid_key` issue of a record when the other
+ * side accepts the key, so an `allOf` would accept keys the pattern forbids.
+ */
+function renderPatternRecord(
+	[pattern, subschema]: [string, ParsedJSONSchemaObject],
+	context: GeneratorContext,
+	generateSchema: Recursion['generateSchema']
+): string {
+	return ts`z.record(z.string(), ${generateSchema(subschema, context)}).superRefine((value, ctx) => {
+      for (const key of Object.keys(value)) {
+        if (!${unicodePattern(pattern, 'patternProperties')}.test(key)) {
+          ${UNRECOGNIZED_KEY_ISSUE}
+        }
+      }
+    })`;
+}
+
+const UNRECOGNIZED_KEY_ISSUE = ts`ctx.addIssue({
+      code: 'custom',
+      message: 'Unrecognized key.',
+      path: [key],
+    });`;
 
 /**
  * Zod's object parser skips an own `__proto__` key: the shape never validates
@@ -294,7 +342,7 @@ function additionalPropertiesSchema(schema: ParsedJSONSchemaObject): ParsedJSONS
 	return isSchemaObject<ParsedJSONSchemaObject>(additionalProperties) ? [additionalProperties] : [];
 }
 
-function hasPatterns(schema: ParsedJSONSchemaObject): boolean {
+export function hasPatterns(schema: ParsedJSONSchemaObject): boolean {
 	return Object.keys(schema.patternProperties ?? {}).length > 0;
 }
 
@@ -337,12 +385,7 @@ function patternRefinement(
           }
         }`
 		: additionalProperties === false
-			? ts`
-        ctx.addIssue({
-          code: 'custom',
-          message: 'Unrecognized key.',
-          path: [key],
-        });`
+			? UNRECOGNIZED_KEY_ISSUE
 			: '';
 
 	const checks = patterns
@@ -399,6 +442,9 @@ function containsCircularRef(
 function subschemasOf(schema: ParsedJSONSchemaObject): ParsedJSONSchemaObject[] {
 	return [
 		Object.values(schema.properties ?? {}),
+		// The record form reads its pattern schema when the module loads. Other
+		// patterns are parsed in a refinement, after every declaration exists.
+		singlePatternOf(schema)?.[1],
 		schema.additionalProperties,
 		schema.items,
 		schema.additionalItems,
