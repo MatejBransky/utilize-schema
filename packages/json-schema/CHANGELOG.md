@@ -1,5 +1,33 @@
 # @utilize/json-schema
 
+## 0.9.0
+
+### Minor Changes
+
+- 96865bc: Add draft-01 support. The parser recognizes `http://json-schema.org/draft-01/schema#` and `.../hyper-schema#`; properties are required unless `optional` is true, `requires` adds a property dependency, `minimumCanEqual` / `maximumCanEqual` become numeric exclusive bounds, and `extends`, `disallow`, `id`, schema-valued `type` and the `ip-address`, `time` and `color` formats behave as in draft-02.
+
+  Draft-01 has no `uniqueItems`, which draft-02 added, so a draft-01 schema reports it as a foreign keyword and the generators ignore it.
+
+  `maxDecimal` is the one draft-01 keyword with no equivalent in any generator. The parser rejects it with `UnsupportedSchemaFeatureError` instead of ignoring it, because ignoring it would generate a validator looser than the schema.
+
+  Draft-01 predates the official test suite, so it has no conformance baseline; unit tests cover the normalization and the generators.
+
+- fabe09f: Add draft-02 support. The parser recognizes `http://json-schema.org/draft-02/schema#` and `.../hyper-schema#`, and the normalizer rewrites the draft-02 spellings: a property is required unless `optional` is true, `requires` becomes a property dependency, `minimumCanEqual` / `maximumCanEqual` become numeric exclusive bounds, and `divisibleBy` becomes `multipleOf`. `extends`, `disallow`, `id`, schema-valued `type` and the `ip-address`, `time` and `color` formats behave as in draft-03.
+
+  Draft-02 and draft-03 schemas report every standard keyword their dialect does not define, such as `allOf` or `multipleOf`, and ignore it when the dialect is declared. Draft-04 and newer are unchanged: annotations such as `deprecated` and `readOnly` still reach the generated code.
+
+  Draft-02 predates the official test suite, so it has no conformance baseline; the parser, all three generators and the playlist behaviour are covered by unit tests. Draft-02 documents cannot be checked with the built-in Ajv validator, because Ajv 8 has no draft-02 meta-schema.
+
+- 3a5906d: Add draft-03 support. The parser now recognizes `http://json-schema.org/draft-03/schema#`, resolves `id` as the base URI, and normalizes the draft-03 spellings before generation: boolean `required` on a property, `divisibleBy`, `extends`, `disallow`, boolean exclusive bounds and `type` entries that are schemas. The legacy formats `ip-address`, `host-name` and `time` map to their validators, and `color` keeps the draft-03 CSS rules.
+
+  All three generators pass the official suite's draft-03 cases: Zod and Effect Schema 179/179 cases (947 assertions), TypeScript 120/169 at the type level. Draft-03 documents cannot be checked with the built-in Ajv validator, because Ajv 8 has no draft-03 meta-schema; pass another validator to `--validate`.
+
+- 481716e: Leave `/* eslint-disable */` out of the default banner of generated files. Files written by `compile()` and the CLIs now start with the "do not edit" comment only, because how generated code is linted is up to the project: most linters ignore an ESLint directive, and with `reportUnusedDisableDirectives` ESLint reports it or removes it with `--fix`. `generatedFileBanner()` and each generator's `DEFAULT_BANNER` change the same way. To keep the old banner, pass your own, which replaces the default one: `` bannerComment: `/* eslint-disable */\n${DEFAULT_BANNER}` `` writes the same header as before. Ignoring the generated files in the linter config (for example `*.generated.ts`) works for the CLIs too, which have no option for a custom banner.
+
+### Patch Changes
+
+- e6da863: `Meta.additionalPropertiesFromUnevaluated` is `true` on a node whose `additionalProperties` the parser copied from `unevaluatedProperties`. A generator can then tell that copy, which also allows the keys a neighbouring applicator evaluates, from an `additionalProperties` the schema sets itself.
+
 ## 0.8.0
 
 ### Minor Changes
