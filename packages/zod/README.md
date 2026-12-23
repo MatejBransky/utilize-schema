@@ -195,7 +195,8 @@ export type Tree = z.infer<typeof Tree>;
 The generated `Value` alias is internal; use the exported type in your own
 code.
 
-`oneOf` becomes a plain `z.union()` when no value can match two branches:
+`oneOf` becomes a plain `z.union()`, or a `z.discriminatedUnion()` as
+described below, when no value can match two branches:
 different `const` or `enum` values, different types, objects with a different
 `const` on the same required property, or objects where one branch requires a
 key that the other rejects with `additionalProperties: false`, as schemars
@@ -212,6 +213,44 @@ wrapped only to keep its annotations, such as
 inline as `Shape.meta({ … })`. An `anyOf` with a branch that accepts every
 value, such as `anyOf: [X, {}]`, is left out: it never rejects a value, so
 `.parse()` returns what the rest of the schema keeps.
+
+A `oneOf` or `anyOf` of objects that each require the same property with their
+own `const` or `enum` values (strings, numbers, booleans or `null`) becomes a
+`z.discriminatedUnion()`. Zod then parses only the branch that the tag selects,
+so `{ "type": "Continuous", "points": 5 }` gets one issue at `points` instead of
+one for every branch, and an unknown tag gets one issue at the tag. It accepts
+the same values as `z.union()`. Every branch has to be one of:
+
+- an object generated as a plain `z.object()`, `z.strictObject()` or
+  `z.looseObject()`: no `default`, no keyword that is checked on the raw input
+  (`minProperties`, `propertyNames`, `dependencies`, `not`, `if`, …), no
+  `allOf`, `anyOf` or `oneOf`, no property named after a key of
+  `Object.prototype` and no `__proto__` check (see `protoKeys`);
+- a `$ref` to such an object that is not recursive;
+- the tag next to a single `$ref` in `allOf`, as schemars writes an internally
+  tagged enum. The branch may only have `type: "object"`, `properties`,
+  `required` (of declared properties) and annotations, and the reference has to
+  be a plain `z.object()` that is not recursive, has only `properties`,
+  `required` and annotations and declares none of the branch's properties. The
+  branch then extends the reference instead of intersecting with it:
+
+```ts
+export const Schema = z.discriminatedUnion('type', [
+  BinaryRecord.extend({ type: z.literal('Continuous') }),
+  PopInfo.extend({ type: z.literal('Pop') }),
+]);
+```
+
+The tag itself has to be only a `const` or an `enum`, optionally with a `type`
+that all of its values have. When several properties tell the branches apart,
+the first one in `required` becomes the tag, unless a `oneOf` names another with
+the `discriminator` keyword (a property name; an OpenAPI discriminator object is
+ignored). `.extend()` returns a new schema, so an extended option does not keep
+the `.meta()` of its reference, which `z.toJSONSchema()` reads. When one branch
+does not fit, the whole `oneOf` or `anyOf` is generated as before. A strict reference, for example, keeps
+`z.intersection(BinaryRecord, z.object({ type: z.literal('Continuous') }))`,
+because the strict object rejects the tag there, while `.extend()` would accept
+it.
 
 ### `__proto__` properties
 

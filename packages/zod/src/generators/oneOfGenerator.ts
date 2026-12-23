@@ -1,44 +1,44 @@
-import { dialectOf, expectDefined } from '@utilize/json-schema';
 import type { ParsedJSONSchemaObject } from '@utilize/json-schema';
 
 import { createGenerator } from './createGenerator';
 import type { ExpressionGenerator } from './createGenerator';
+import { discriminatedUnion } from './discriminatedUnion';
 import { areMutuallyExclusive } from './exclusiveBranches';
-import { objectGenerator } from './objectGenerator';
-import { composedSchemaParts } from './schemaParts';
 
 import { isResolvedByCaller, ts } from '../utils';
 
 export type OneOfSchema = ParsedJSONSchemaObject & {
 	oneOf: ParsedJSONSchemaObject[];
-	discriminator?: string;
 };
 
 export const oneOfGenerator: ExpressionGenerator = createGenerator<OneOfSchema>(
 	(schema): schema is OneOfSchema => Array.isArray(schema.oneOf),
-	(schema, context, { generateSchema, selectGenerator }) => {
-		const subschemas = schema.oneOf.map((subschema) => generateSchema(subschema, context));
+	(schema, context, recursion) => {
+		const { generateSchema } = recursion;
 
-		const discriminable = schema.oneOf.every(
-			(subschema) =>
-				typeof subschema === 'object' &&
-				subschema !== null &&
-				selectGenerator(subschema, dialectOf(subschema, context.dialect)) === objectGenerator &&
-				composedSchemaParts(subschema) === undefined
-		);
-
-		if (schema.discriminator && discriminable) {
-			return ts`z.discriminatedUnion('${schema.discriminator}', [${subschemas.join(', ')}])`;
-		}
-
-		if (subschemas.length === 0) {
+		if (schema.oneOf.length === 0) {
 			return ts`z.never()`;
 		}
 
-		if (subschemas.length === 1) {
-			return expectDefined(subschemas[0]);
+		if (schema.oneOf.length === 1) {
+			return generateSchema(schema.oneOf[0], context);
 		}
 
+		// Branches that a tag tells apart can match only one at a time. The
+		// `discriminator` keyword only names the tag: Zod throws when the
+		// branches are not objects that it tells apart.
+		const discriminated = discriminatedUnion(
+			schema.oneOf,
+			context,
+			recursion,
+			discriminatorKeyOf(schema)
+		);
+
+		if (discriminated) {
+			return discriminated;
+		}
+
+		const subschemas = schema.oneOf.map((subschema) => generateSchema(subschema, context));
 		const exclusive = areMutuallyExclusive(schema.oneOf, {
 			dialect: context.dialect,
 			isOpaque: (node) => isResolvedByCaller(context.customSchemaResolver, node),
@@ -56,3 +56,10 @@ export const oneOfGenerator: ExpressionGenerator = createGenerator<OneOfSchema>(
 		return ts`oneOfSchema([${subschemas.join(', ')}])`;
 	}
 );
+
+/** The property that a `discriminator` keyword names; an OpenAPI object is not read. */
+function discriminatorKeyOf(schema: ParsedJSONSchemaObject): string | undefined {
+	const { discriminator } = schema;
+
+	return typeof discriminator === 'string' ? discriminator : undefined;
+}

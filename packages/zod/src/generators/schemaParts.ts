@@ -173,6 +173,16 @@ function withoutKeys(
 	return withSourceMeta(schema, Object.fromEntries(entries));
 }
 
+/**
+ * True when `applyRefinements` may check the schema on the raw input, which
+ * wraps the generated schema in `z.any().superRefine(…).pipe(…)`.
+ */
+export function hasRefinementKeywords(schema: ParsedJSONSchemaObject): boolean {
+	const record = schemaRecord(schema);
+
+	return refinementKeywords.some((keyword) => record[keyword] !== undefined);
+}
+
 /** Keywords handled by `applyRefinements` on the whole schema. */
 const refinementKeywords = [
 	'not',

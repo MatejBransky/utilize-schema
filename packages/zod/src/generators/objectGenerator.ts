@@ -5,7 +5,6 @@ import { createGenerator } from './createGenerator';
 import type { ExpressionGenerator } from './createGenerator';
 import type { Recursion } from './createGenerator';
 import { protoInputCheck, validatesProtoKeys } from './protoProperty';
-import type { ProtoInputCheck } from './protoProperty';
 import type { GeneratorContext } from './types';
 
 import { unicodePattern } from '../regex';
@@ -85,6 +84,35 @@ export const objectGenerator: ExpressionGenerator = createGenerator<ObjectSchema
 			: checked;
 	}
 );
+
+/**
+ * True when the object schema is generated as a bare `z.object()`,
+ * `z.strictObject()` or `z.looseObject()`, which `.extend()` and
+ * `z.discriminatedUnion()` accept, and not wrapped to check `__proto__` or a
+ * key that `Object.prototype` has.
+ */
+export function rendersZodObject(
+	schema: ParsedJSONSchemaObject,
+	context: GeneratorContext
+): boolean {
+	return !needsPrototypeNamesClone(schema) && !checksProtoProperty(schema, context);
+}
+
+/** The shape of `z.object({ … })` for the declared properties, braces included. */
+export function renderShape(
+	schema: ParsedJSONSchemaObject,
+	context: GeneratorContext,
+	generateSchema: Recursion['generateSchema']
+): string {
+	const properties = renderProperties(
+		schema.properties ?? {},
+		schema.required,
+		context,
+		generateSchema
+	);
+
+	return `{${NEWLINE}${properties.join(`,${NEWLINE}`)}${NEWLINE}}`;
+}
 
 function renderProperties(
 	properties: Record<string, Exclude<ParsedJSONSchema, null>>,
@@ -191,60 +219,83 @@ function protoPropertyCheck(
 	context: GeneratorContext,
 	generateSchema: Recursion['generateSchema']
 ): string {
-	const required = schema.required?.includes(PROTO) ?? false;
-	const named = required || Object.hasOwn(schema.properties ?? {}, PROTO);
-
-	if (!named && !validatesProtoKeys(context)) {
+	if (!checksProtoProperty(schema, context)) {
 		return '';
 	}
 
-	const { valueExpressions, rejectAsAdditional } = protoValueChecks(
-		schema,
-		context,
-		generateSchema
-	);
+	const { required, valueSchemas, rejectAsAdditional } = protoKeyRules(schema);
 
-	if (!required && valueExpressions.length === 0 && !rejectAsAdditional) {
-		return '';
-	}
-
-	return protoInputCheck({ required, rejectAsAdditional, valueExpressions });
+	return protoInputCheck({
+		required,
+		rejectAsAdditional,
+		valueExpressions: valueSchemas.map((subschema) => generateSchema(subschema, context)),
+	});
 }
 
-/**
- * Every schema that an own `__proto__` key has to satisfy: its declared
- * property, the matching `patternProperties` and otherwise
- * `additionalProperties`. The key is constant, so a pattern that matches it is
- * known at generation time.
- */
-function protoValueChecks(
-	schema: ParsedJSONSchemaObject,
-	context: GeneratorContext,
-	generateSchema: Recursion['generateSchema']
-): Required<Pick<ProtoInputCheck, 'valueExpressions' | 'rejectAsAdditional'>> {
-	const properties = schema.properties ?? {};
-	const declared = Object.hasOwn(properties, PROTO);
-	const patterns = Object.entries(schema.patternProperties ?? {});
-	const matchingPatterns = patterns.filter(([pattern]) =>
-		unicodePattern(pattern, 'patternProperties').test(PROTO)
-	);
-	const additionalProperties = schema.additionalProperties;
+function checksProtoProperty(schema: ParsedJSONSchemaObject, context: GeneratorContext): boolean {
+	const { required, named, valueSchemas, rejectAsAdditional } = protoKeyRules(schema);
+
+	if (!named && !validatesProtoKeys(context)) {
+		return false;
+	}
+
+	return required || valueSchemas.length > 0 || rejectAsAdditional;
+}
+
+interface ProtoKeyRules {
+	required: boolean;
+	/** Whether `properties` or `required` names the key. */
+	named: boolean;
+	/**
+	 * Every schema that an own `__proto__` value has to satisfy: its declared
+	 * property and the matching `patternProperties`, or else
+	 * `additionalProperties`.
+	 */
+	valueSchemas: (ParsedJSONSchema | undefined)[];
+	rejectAsAdditional: boolean;
+}
+
+/** What the object schema asks of an own `__proto__` key. */
+function protoKeyRules(schema: ParsedJSONSchemaObject): ProtoKeyRules {
+	const required = schema.required?.includes(PROTO) ?? false;
+	const declared = Object.hasOwn(schema.properties ?? {}, PROTO);
+	const matchingPatterns = patternSchemasMatchingProto(schema);
 	// A declared or matching key is not an additional one.
 	const isAdditional = !declared && matchingPatterns.length === 0;
-	const additionalSchema =
-		isAdditional && isSchemaObject<ParsedJSONSchemaObject>(additionalProperties)
-			? [generateSchema(additionalProperties, context)]
-			: [];
 
 	return {
-		valueExpressions: [
-			...(declared ? [generateSchema(properties[PROTO], context)] : []),
-			...matchingPatterns.map(([, subschema]) => generateSchema(subschema, context)),
-			...additionalSchema,
-		],
+		required,
+		named: required || declared,
+		valueSchemas: isAdditional
+			? additionalPropertiesSchema(schema)
+			: [...declaredProtoSchema(schema), ...matchingPatterns],
 		// Without patterns, `z.strictObject` reports the key itself.
-		rejectAsAdditional: isAdditional && patterns.length > 0 && additionalProperties === false,
+		rejectAsAdditional:
+			isAdditional && hasPatterns(schema) && schema.additionalProperties === false,
 	};
+}
+
+function declaredProtoSchema(schema: ParsedJSONSchemaObject): (ParsedJSONSchema | undefined)[] {
+	const properties = schema.properties ?? {};
+
+	return Object.hasOwn(properties, PROTO) ? [properties[PROTO]] : [];
+}
+
+/** The key is constant, so a pattern that matches it is known at generation time. */
+function patternSchemasMatchingProto(schema: ParsedJSONSchemaObject): ParsedJSONSchema[] {
+	return Object.entries(schema.patternProperties ?? {})
+		.filter(([pattern]) => unicodePattern(pattern, 'patternProperties').test(PROTO))
+		.map(([, subschema]) => subschema);
+}
+
+function additionalPropertiesSchema(schema: ParsedJSONSchemaObject): ParsedJSONSchemaObject[] {
+	const { additionalProperties } = schema;
+
+	return isSchemaObject<ParsedJSONSchemaObject>(additionalProperties) ? [additionalProperties] : [];
+}
+
+function hasPatterns(schema: ParsedJSONSchemaObject): boolean {
+	return Object.keys(schema.patternProperties ?? {}).length > 0;
 }
 
 /** True when Zod could find a declared key on `Object.prototype`. */

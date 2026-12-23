@@ -358,10 +358,10 @@ describe('a oneOf whose branches cannot match the same value', () => {
 		`);
 	});
 
-	test('objects with a different const on the same required property become a plain union', async () => {
+	test('objects with a different const on the same required property become a discriminated union', async () => {
 		await expect(generateCode({ oneOf: [tag('int', 'integer'), tag('text', 'string')] }))
 			.toMatchCode(ts`
-			export const Root = z.union([
+			export const Root = z.discriminatedUnion('type', [
 				z.object({ type: z.literal('int'), value: z.int() }),
 				z.object({ type: z.literal('text'), value: z.string() }),
 			]);
@@ -482,7 +482,7 @@ describe('a oneOf whose branches cannot match the same value', () => {
 			export const Int = z.object({ type: z.literal('int'), value: z.int() });
 			export type Int = z.infer<typeof Int>;
 
-			export const Root = z.union([Int, Text]);
+			export const Root = z.discriminatedUnion('type', [Int, Text]);
 			export type Root = z.infer<typeof Root>;
 		`);
 	});
