@@ -50,13 +50,34 @@ function closedKeySets(operands: ParsedJSONSchema[]): string[][] {
 	return [...unique.values()];
 }
 
-/** The keys a closed object declares, following `$ref` to its target. */
-function closedKeysOf(schema: ParsedJSONSchema): string[] | undefined {
-	const target = followReferences(schema);
+/**
+ * The keys a closed object declares. A `$ref` and an `allOf` with one member
+ * are followed, because both generate the schema they lead to without a check
+ * of their own. `visited` ends a reference cycle.
+ */
+function closedKeysOf(
+	schema: ParsedJSONSchema | undefined,
+	visited = new Set<ParsedJSONSchemaObject>()
+): string[] | undefined {
+	if (!isSchemaObject<ParsedJSONSchemaObject>(schema) || visited.has(schema)) {
+		return undefined;
+	}
 
-	return target !== undefined && isClosedObject(target) && !standsForUnevaluated(target)
-		? Object.keys(target.properties ?? {})
-		: undefined;
+	visited.add(schema);
+
+	if (isRefNode(schema)) {
+		return closedKeysOf(schema[Meta].reference, visited);
+	}
+
+	if (isClosedObject(schema) && !standsForUnevaluated(schema)) {
+		return Object.keys(schema.properties ?? {});
+	}
+
+	return closedKeysOf(onlyAllOfMember(schema), visited);
+}
+
+function onlyAllOfMember({ allOf = [] }: ParsedJSONSchemaObject): ParsedJSONSchema | undefined {
+	return allOf.length === 1 ? allOf[0] : undefined;
 }
 
 /**
@@ -67,19 +88,6 @@ function closedKeysOf(schema: ParsedJSONSchema): string[] | undefined {
  */
 function standsForUnevaluated(schema: ParsedJSONSchemaObject): boolean {
 	return schema.unevaluatedProperties !== undefined;
-}
-
-/** The schema at the end of a `$ref` chain; `undefined` for a boolean or a cycle. */
-function followReferences(schema: ParsedJSONSchema): ParsedJSONSchemaObject | undefined {
-	const visited = new Set<ParsedJSONSchemaObject>();
-	let node: ParsedJSONSchema | undefined = schema;
-
-	while (isSchemaObject(node) && isRefNode(node) && !visited.has(node)) {
-		visited.add(node);
-		node = node[Meta].reference ?? undefined;
-	}
-
-	return isSchemaObject(node) && !isRefNode(node) ? node : undefined;
 }
 
 /**

@@ -132,6 +132,29 @@ describe('allOf with an object that forbids additional properties', () => {
 		expect(Root.safeParse({ a: 1, b: 1 }).success).toBe(false);
 	});
 
+	test('rejects an extra key when the closed object is the only member next to properties', async () => {
+		const Root = await compileToZod({
+			$defs: { Closed: closedObject },
+			allOf: [{ $ref: '#/$defs/Closed' }],
+			type: 'object',
+			properties: { a: { minLength: 1 }, b: {} },
+		});
+
+		expect(Root.safeParse({ a: 'x' }).success).toBe(true);
+		expect(Root.safeParse({ a: '' }).success).toBe(false);
+		expect(Root.safeParse({ a: 'x', b: 1 }).success).toBe(false);
+		expect(Root.safeParse({ a: 'x', c: 1 }).success).toBe(false);
+	});
+
+	test('rejects an extra key when a member only wraps the closed object in allOf', async () => {
+		const Root = await compileToZod({
+			allOf: [{ allOf: [{ allOf: [closedObject] }] }, { type: 'object' }],
+		});
+
+		expect(Root.safeParse({ a: 'x' }).success).toBe(true);
+		expect(Root.safeParse({ a: 'x', b: 1 }).success).toBe(false);
+	});
+
 	test('rejects a key that no pattern of the closed member matches', async () => {
 		const Root = await compileToZod({
 			allOf: [
@@ -173,6 +196,19 @@ describe('$ref siblings with a closed target', () => {
 });
 
 describe('unevaluatedProperties next to allOf', () => {
+	test('rejects a key that the only allOf member forbids', async () => {
+		const Root = await compileToZod({
+			$schema: 'https://json-schema.org/draft/2020-12/schema',
+			type: 'object',
+			properties: { b: {} },
+			allOf: [closedObject],
+			unevaluatedProperties: false,
+		});
+
+		expect(Root.safeParse({ a: 'x' }).success).toBe(true);
+		expect(Root.safeParse({ a: 'x', b: 1 }).success).toBe(false);
+	});
+
 	test('accepts a key that an allOf member evaluates', async () => {
 		const Root = await compileToZod({
 			$schema: 'https://json-schema.org/draft/2020-12/schema',
