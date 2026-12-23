@@ -51,9 +51,9 @@ function closedKeySets(operands: ParsedJSONSchema[]): string[][] {
 }
 
 /**
- * The keys a closed object declares. A `$ref` and an `allOf` with one member
- * are followed, because both generate the schema they lead to without a check
- * of their own. `visited` ends a reference cycle.
+ * The keys a closed object declares. A `$ref` and an `allOf`, `anyOf` or
+ * `oneOf` with one member are followed, because each generates the schema it
+ * leads to without a check of its own. `visited` ends a reference cycle.
  */
 function closedKeysOf(
 	schema: ParsedJSONSchema | undefined,
@@ -73,11 +73,14 @@ function closedKeysOf(
 		return Object.keys(schema.properties ?? {});
 	}
 
-	return closedKeysOf(onlyAllOfMember(schema), visited);
+	return closedKeysOf(onlyMember(schema), visited);
 }
 
-function onlyAllOfMember({ allOf = [] }: ParsedJSONSchemaObject): ParsedJSONSchema | undefined {
-	return allOf.length === 1 ? allOf[0] : undefined;
+/** The member of an `allOf`, `anyOf` or `oneOf` that has exactly one. */
+function onlyMember(schema: ParsedJSONSchemaObject): ParsedJSONSchema | undefined {
+	const members = [schema.allOf, schema.anyOf, schema.oneOf].find((list) => list?.length === 1);
+
+	return members?.[0];
 }
 
 /**

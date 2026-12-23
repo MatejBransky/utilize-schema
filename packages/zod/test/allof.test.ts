@@ -232,4 +232,16 @@ describe('closed objects the key check must not miss or invent', () => {
 		expect(Root.safeParse({ a: 'x' }).success).toBe(true);
 		expect(Root.safeParse({ a: 'x', b: 1 }).success).toBe(false);
 	});
+
+	test.each(['oneOf', 'anyOf'])('follows %s with one closed branch', async (keyword) => {
+		const Root = await compileToZod({
+			[keyword]: [closedObject],
+			type: 'object',
+			properties: { b: {} },
+		});
+
+		expect(Root.safeParse({ a: 'x' }).success).toBe(true);
+		expect(Root.safeParse({ a: 'x', b: 1 }).success).toBe(false);
+		expect(Root.safeParse({ a: 'x', c: 1 }).success).toBe(false);
+	});
 });
