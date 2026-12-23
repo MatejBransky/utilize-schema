@@ -440,6 +440,7 @@ function normalizeUnevaluatedKeywords(
 
 	if (node.unevaluatedProperties !== undefined && node.additionalProperties === undefined) {
 		node.additionalProperties = node.unevaluatedProperties;
+		markAdditionalPropertiesFromUnevaluated(node);
 	}
 
 	if (node.unevaluatedItems === undefined) {
@@ -451,6 +452,19 @@ function normalizeUnevaluatedKeywords(
 	} else if (Array.isArray(node.items) && node.additionalItems === undefined) {
 		node.additionalItems = node.unevaluatedItems;
 	}
+}
+
+/**
+ * `link` copies this mark into `Meta`. A symbol keeps it out of the schema's
+ * keys, and the linker reads it from the same object before generators copy it.
+ */
+export const AdditionalPropertiesFromUnevaluated = Symbol('additionalPropertiesFromUnevaluated');
+
+function markAdditionalPropertiesFromUnevaluated(node: Record<string, unknown>): void {
+	Object.defineProperty(node, AdditionalPropertiesFromUnevaluated, {
+		enumerable: false,
+		value: true,
+	});
 }
 
 function rejectUnsupportedReferences(node: Record<string, unknown>): void {

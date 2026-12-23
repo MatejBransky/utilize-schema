@@ -106,6 +106,12 @@ export type Meta = {
 	dialect: DialectId;
 	/** Where `dialect` came from: `$schema`, the enclosing resource, or a fallback. */
 	dialectSource: DialectSource;
+	/**
+	 * True when the parser copied `unevaluatedProperties` into
+	 * `additionalProperties`, so the keys a neighbouring applicator evaluates
+	 * are allowed as well. Absent for an `additionalProperties` the schema sets.
+	 */
+	additionalPropertiesFromUnevaluated?: true;
 };
 
 export interface ParsedJSONSchemaObject
