@@ -29,6 +29,6 @@ export const allOfGenerator: ExpressionGenerator = createGenerator<AllOfSchema>(
 			expectDefined(first)
 		);
 
-		return withClosedKeysCheck(intersection, schema.allOf);
+		return withClosedKeysCheck(intersection, schema.allOf, context);
 	}
 );

@@ -244,4 +244,16 @@ describe('closed objects the key check must not miss or invent', () => {
 		expect(Root.safeParse({ a: 'x', b: 1 }).success).toBe(false);
 		expect(Root.safeParse({ a: 'x', c: 1 }).success).toBe(false);
 	});
+
+	test('leaves a closed $ref target that customSchemaResolver replaces', async () => {
+		const Root = await compileToZod(
+			{ $defs: { Closed: closedObject }, allOf: [{ $ref: '#/$defs/Closed' }, { type: 'object' }] },
+			{
+				customSchemaResolver: (schema) =>
+					schema.additionalProperties === false ? 'z.object({})' : undefined,
+			}
+		);
+
+		expect(Root.safeParse({ b: 1 }).success).toBe(true);
+	});
 });

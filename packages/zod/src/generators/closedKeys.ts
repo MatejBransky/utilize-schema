@@ -1,7 +1,8 @@
 import { Meta } from '@utilize/json-schema';
 import type { ParsedJSONSchema, ParsedJSONSchemaObject } from '@utilize/json-schema';
 
-import { isRefNode, isSchemaObject, ts } from '../utils';
+import { isRefNode, isResolvedByCaller, isSchemaObject, ts } from '../utils';
+import type { CustomSchemaResolver, GeneratorContext } from './types';
 
 const UNRECOGNIZED_KEY_ISSUE = ts`ctx.addIssue({
       code: 'custom',
@@ -19,8 +20,12 @@ const UNRECOGNIZED_KEY_ISSUE = ts`ctx.addIssue({
  * would accept `{ a, b }`. The check runs on the raw input and reports a
  * `custom` issue, which no intersection drops.
  */
-export function withClosedKeysCheck(expression: string, operands: ParsedJSONSchema[]): string {
-	const keySets = closedKeySets(operands);
+export function withClosedKeysCheck(
+	expression: string,
+	operands: ParsedJSONSchema[],
+	context: Pick<GeneratorContext, 'customSchemaResolver'>
+): string {
+	const keySets = closedKeySets(operands, context.customSchemaResolver);
 
 	if (keySets.length === 0) {
 		return expression;
@@ -36,11 +41,14 @@ export function withClosedKeysCheck(expression: string, operands: ParsedJSONSche
 }
 
 /** The declared keys of each closed operand, without duplicate sets. */
-function closedKeySets(operands: ParsedJSONSchema[]): string[][] {
+function closedKeySets(
+	operands: ParsedJSONSchema[],
+	resolver: CustomSchemaResolver | undefined
+): string[][] {
 	const unique = new Map<string, string[]>();
 
 	for (const operand of operands) {
-		const keys = closedKeysOf(operand);
+		const keys = closedKeysOf(operand, { resolver, visited: new Set() });
 
 		if (keys !== undefined) {
 			unique.set(JSON.stringify(keys), keys);
@@ -50,30 +58,41 @@ function closedKeySets(operands: ParsedJSONSchema[]): string[][] {
 	return [...unique.values()];
 }
 
+interface ClosedKeysWalk {
+	resolver: CustomSchemaResolver | undefined;
+	/** Ends a reference cycle. */
+	visited: Set<ParsedJSONSchemaObject>;
+}
+
 /**
  * The keys a closed object declares. A `$ref` and an `allOf`, `anyOf` or
  * `oneOf` with one member are followed, because each generates the schema it
- * leads to without a check of its own. `visited` ends a reference cycle.
+ * leads to without a check of its own. A node that `customSchemaResolver`
+ * replaces is not generated from the schema, so its keys are unknown.
  */
 function closedKeysOf(
 	schema: ParsedJSONSchema | undefined,
-	visited = new Set<ParsedJSONSchemaObject>()
+	walk: ClosedKeysWalk
 ): string[] | undefined {
-	if (!isSchemaObject<ParsedJSONSchemaObject>(schema) || visited.has(schema)) {
+	if (!isSchemaObject<ParsedJSONSchemaObject>(schema) || !isGeneratedHere(schema, walk)) {
 		return undefined;
 	}
 
-	visited.add(schema);
+	walk.visited.add(schema);
 
 	if (isRefNode(schema)) {
-		return closedKeysOf(schema[Meta].reference, visited);
+		return closedKeysOf(schema[Meta].reference, walk);
 	}
 
 	if (isClosedObject(schema) && !standsForUnevaluated(schema)) {
 		return Object.keys(schema.properties ?? {});
 	}
 
-	return closedKeysOf(onlyMember(schema), visited);
+	return closedKeysOf(onlyMember(schema), walk);
+}
+
+function isGeneratedHere(schema: ParsedJSONSchemaObject, walk: ClosedKeysWalk): boolean {
+	return !walk.visited.has(schema) && !isResolvedByCaller(walk.resolver, schema);
 }
 
 /** The member of an `allOf`, `anyOf` or `oneOf` that has exactly one. */

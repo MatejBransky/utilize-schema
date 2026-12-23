@@ -142,7 +142,8 @@ function generateCore(
 			if (rest) {
 				return withClosedKeysCheck(
 					ts`z.intersection(${reference},${NEWLINE}${generateSchema(rest, context, siblingPart)})`,
-					[schema, rest]
+					[schema, rest],
+					context
 				);
 			}
 		}
@@ -162,7 +163,8 @@ function generateCore(
 
 		return withClosedKeysCheck(
 			ts`z.intersection(${main},${NEWLINE}${generateSchema(parts.rest, context, siblingPart)})`,
-			[parts.main, parts.rest]
+			[parts.main, parts.rest],
+			context
 		);
 	}
 
