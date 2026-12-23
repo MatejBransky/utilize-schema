@@ -1,6 +1,6 @@
 import { generate as generateEffect } from '@utilize/effect';
 import { assert, isJSONSchema, parse } from '@utilize/json-schema';
-import type { ParsedJSONSchema } from '@utilize/json-schema';
+import type { ExternalSchemas, ParsedJSONSchema } from '@utilize/json-schema';
 import { generate as generateTypeScript } from '@utilize/typescript';
 import { generate as generateZod } from '@utilize/zod';
 
@@ -61,6 +61,24 @@ const generators: {
 // On-demand transforms time out alongside the browser project on shared CI runners.
 const runtimeTestTimeout = 30_000;
 
+// The "External $ref" example fetches the draft-07 meta-schema from
+// json-schema.org in the playground. Serve the definitions it uses under the
+// same URL so the tests stay offline: CI runners got HTTP 403 from the site.
+const externalSchemas: ExternalSchemas = {
+	'https://json-schema.org/draft-07/schema': {
+		$schema: 'http://json-schema.org/draft-07/schema#',
+		definitions: {
+			nonNegativeInteger: { type: 'integer', minimum: 0 },
+			stringArray: {
+				type: 'array',
+				items: { type: 'string' },
+				uniqueItems: true,
+				default: [],
+			},
+		},
+	},
+};
+
 async function parseExample(example: Example) {
 	const parsed = example.files.map(parseJsonFile);
 
@@ -75,6 +93,7 @@ async function parseExample(example: Example) {
 	const { root } = await parse(bundle.root, {
 		cwd: '/',
 		fileName: bundle.rootFileName,
+		externalSchemas,
 	});
 
 	return root;
