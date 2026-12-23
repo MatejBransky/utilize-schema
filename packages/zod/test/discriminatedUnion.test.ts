@@ -255,7 +255,20 @@ describe('keep a plain union', () => {
       ${popInfoDeclaration}
       export const BinaryRecord = z.strictObject({ points: z.string() });
       export type BinaryRecord = z.infer<typeof BinaryRecord>;
-      ${intersectionUnion}
+
+      export const Root = z.union([
+        z.any().superRefine((value, ctx) => {
+          if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+            for (const key of Object.keys(value)) {
+              if (!['points'].includes(key)) {
+                ctx.addIssue({ code: 'custom', message: 'Unrecognized key.', path: [key] });
+              }
+            }
+          }
+        }).pipe(z.intersection(BinaryRecord, z.object({ type: z.literal('Continuous') }))),
+        z.intersection(PopInfo, z.object({ type: z.literal('Pop') })),
+      ]);
+      export type Root = z.infer<typeof Root>;
     `);
 	});
 

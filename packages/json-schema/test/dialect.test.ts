@@ -945,6 +945,27 @@ describe('prepareSchema', () => {
 });
 
 describe('parse metadata', () => {
+	test('marks additionalProperties that the parser copied from unevaluatedProperties', async () => {
+		const mappedSchema: JSONSchema = { unevaluatedProperties: false };
+		const explicitSchema: JSONSchema = {
+			additionalProperties: false,
+			unevaluatedProperties: false,
+		};
+		const schema: JSONSchema = {
+			$schema: twentyTwentyTwelve,
+			properties: { mapped: mappedSchema, explicit: explicitSchema },
+		};
+		const { root } = await parse(schema, { cwd: __dirname + '/', fileName: 'Root.json' });
+
+		assert(isParsedJSONSchemaObject(root));
+
+		const { mapped, explicit } = root.properties ?? {};
+
+		assert(isParsedJSONSchemaObject(mapped) && isParsedJSONSchemaObject(explicit));
+		expect(mapped[Meta].additionalPropertiesFromUnevaluated).toBe(true);
+		expect(explicit[Meta].additionalPropertiesFromUnevaluated).toBeUndefined();
+	});
+
 	test('copies the dialect and its source into Meta', async () => {
 		const schema: JSONSchema = { $schema: twentyTwentyTwelve, type: 'object' };
 		const parsed = await parse(schema, { cwd: __dirname + '/', fileName: 'Root.json' });

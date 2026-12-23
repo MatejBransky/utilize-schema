@@ -6,6 +6,7 @@ import { resolveDialect } from './dialect';
 import type { SchemaIndex } from './identifiers';
 import { isJSONSchemaObject, isParsedJSONSchemaObject, Meta } from './model';
 import type { JSONSchema, ParsedJSONSchemaObject, Path } from './model';
+import { AdditionalPropertiesFromUnevaluated } from './normalize';
 import type { DialectMap } from './normalize';
 
 export interface LinkNodeOptions {
@@ -178,7 +179,14 @@ function createMeta(
 		path,
 		parent,
 		...dialectMeta(schema, parent?.[Meta], context.dialects),
+		...derivedKeywordMeta(schema),
 	};
+}
+
+function derivedKeywordMeta(schema: SchemaNode): Pick<Meta, 'additionalPropertiesFromUnevaluated'> {
+	return Object.hasOwn(schema, AdditionalPropertiesFromUnevaluated)
+		? { additionalPropertiesFromUnevaluated: true }
+		: {};
 }
 
 function defineMeta(schema: SchemaNode, meta: Meta): asserts schema is ParsedJSONSchemaObject {

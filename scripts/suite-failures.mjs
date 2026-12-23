@@ -4,44 +4,36 @@
  * `knownFailuresByDialect.ts` module the package commits.
  */
 
-import { remainingRuntimeFailures2019 } from '../packages/test-utils/src/suite/remainingRuntimeFailures.ts';
+import {
+	remainingRuntimeFailures2019,
+	remainingRuntimeFailures2020,
+} from '../packages/test-utils/src/suite/remainingRuntimeFailures.ts';
 
 const RENDER_INDENT = '\t\t';
-const SHARED_FAILURES = { '2019-09': remainingRuntimeFailures2019 };
+const SHARED_FAILURES_MODULE = '@utilize/test-utils/suite/remainingRuntimeFailures';
+/** Per dialect, the export name of the shared list and its failures. */
+const SHARED_FAILURES = {
+	'2019-09': { name: 'remainingRuntimeFailures2019', failures: remainingRuntimeFailures2019 },
+	'2020-12': { name: 'remainingRuntimeFailures2020', failures: remainingRuntimeFailures2020 },
+};
 
 /**
  * @param {Record<string, string[]>} failuresByDialect
  * @param {string} generatedBy Command that regenerates the file.
  */
 export function renderDialectFailures(failuresByDialect, generatedBy) {
-	const sharedByDialect = {};
-
-	for (const [dialect, sharedFailures] of Object.entries(SHARED_FAILURES)) {
-		const present = sharedFailures.filter((failure) =>
-			failuresByDialect[dialect]?.includes(failure)
-		);
-
-		if (present.length > 0 && present.length !== sharedFailures.length) {
-			throw new Error(
-				`Update remainingRuntimeFailures.ts: ${sharedFailures.length - present.length} shared ${dialect} failures now pass.`
-			);
-		}
-
-		if (present.length > 0) {
-			sharedByDialect[dialect] = present;
-		}
-	}
-
+	const sharedByDialect = sharedListsIn(failuresByDialect);
+	const sharedNames = Object.values(sharedByDialect).map(({ name }) => name);
 	const sharedImport =
-		Object.keys(sharedByDialect).length === 0
+		sharedNames.length === 0
 			? ''
-			: "import { remainingRuntimeFailures2019 } from '@utilize/test-utils/suite/remainingRuntimeFailures';\n\n";
+			: `import { ${sharedNames.join(', ')} } from '${SHARED_FAILURES_MODULE}';\n\n`;
 
 	const body = Object.entries(failuresByDialect)
 		.map(([dialect, failing]) => {
-			const shared = sharedByDialect[dialect] ?? [];
-			const remaining = failing.filter((failure) => !shared.includes(failure));
-			const entries = [shared.length === 0 ? '' : '\t\t...remainingRuntimeFailures2019,']
+			const shared = sharedByDialect[dialect];
+			const remaining = failing.filter((failure) => !shared?.failures.includes(failure));
+			const entries = [shared === undefined ? '' : `${RENDER_INDENT}...${shared.name},`]
 				.concat(renderList(remaining))
 				.filter((line) => line !== '')
 				.join('\n');
@@ -65,6 +57,33 @@ export const knownFailuresByDialect: KnownFailuresByDialect = {
 ${body}
 };
 `;
+}
+
+/**
+ * The shared lists whose failures every dialect still has. A list that is only
+ * partly present means a generator now passes one of its cases, so the shared
+ * list has to shrink first.
+ */
+function sharedListsIn(failuresByDialect) {
+	const sharedByDialect = {};
+
+	for (const [dialect, shared] of Object.entries(SHARED_FAILURES)) {
+		const present = shared.failures.filter((failure) =>
+			failuresByDialect[dialect]?.includes(failure)
+		);
+
+		if (present.length > 0 && present.length !== shared.failures.length) {
+			throw new Error(
+				`Update remainingRuntimeFailures.ts: ${shared.failures.length - present.length} shared ${dialect} failures now pass.`
+			);
+		}
+
+		if (present.length > 0) {
+			sharedByDialect[dialect] = shared;
+		}
+	}
+
+	return sharedByDialect;
 }
 
 function renderList(values) {
