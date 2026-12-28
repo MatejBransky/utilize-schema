@@ -7,20 +7,20 @@ saveExact: true
 
 # Shared dependency versions. Upgrade here once; packages reference "catalog:".
 catalog:
-  '@apidevtools/json-schema-ref-parser': 16.1.8
-  '@cloudflare/oxlint-config': 0.3.0
+  '@apidevtools/json-schema-ref-parser': 16.1.9
+  '@cloudflare/oxlint-config': 0.4.0
   '@total-typescript/tsconfig': 1.0.4
   '@types/node': 24.19.5
   '@vitest/coverage-v8': 5.1.2
   '@vitest/ui': 5.1.2
   ajv: 8.20.0
   ajv-draft-04: 1.0.0
-  effect: 4.2.1
-  fallow: 3.59.0
-  fallow-type-aware: 3.59.0
-  oxfmt: 0.83.0
-  oxlint: 1.98.0
-  tsdown: 0.23.11
+  effect: 4.2.2
+  fallow: 3.59.1
+  fallow-type-aware: 3.59.1
+  oxfmt: 0.84.0
+  oxlint: 1.99.0
+  tsdown: 0.23.13
   tsrs: 7.1.0-rc.5
   typescript: 7.1.2
   vitest: 5.1.2
